@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { OVERLAY_Z_INDEX } from '@/lib/constants'
-import { Settings2 } from 'lucide-vue-next'
+import { Copy, Settings2 } from 'lucide-vue-next'
 import { useSettingsStore } from '@/stores/settings'
 import { useDocStore } from '@/stores/doc'
-import { UiModal } from '@/components/ui'
+import { UiButton, UiModal } from '@/components/ui'
 import { TAG_COLOR_PRESETS, TAG_COLOR_KEYS, tagStyle } from '@/lib/tag-colors'
 import { useClickOutside } from '@/composables/useClickOutside'
 import { useDropdownPosition } from '@/composables/useDropdownPosition'
+import { isTauri } from '@/lib/platform'
 
 const emit = defineEmits<{ close: []; openStatusEditor: [] }>()
 const settings = useSettingsStore()
 const store = useDocStore()
+const copiedId = ref('')
+const copyMessage = ref('')
+const copyingId = ref(false)
 const colorPickerTag = ref<string | null>(null)
 const colorPickerRef = ref<HTMLElement | null>(null)
 const { style: colorPickerPos, update: updateColorPickerPos } = useDropdownPosition({
@@ -42,54 +46,111 @@ function pickColor(tag: string, colorKey: string | null) {
   store.setTagColor(tag, colorKey)
   colorPickerTag.value = null
 }
+
+async function copyDocumentId() {
+  copyingId.value = true
+  copyMessage.value = ''
+  const id = store.ensureDocumentId()
+  try {
+    const item = new ClipboardItem({
+      'text/plain': id.then((value) => new Blob([value], { type: 'text/plain' })),
+    })
+    await navigator.clipboard.write([item])
+    copyMessage.value = 'Document ID copied.'
+  } catch {
+    copyMessage.value = 'Select the document ID to copy it.'
+  }
+  try {
+    copiedId.value = await id
+  } catch {
+    copiedId.value = ''
+    copyMessage.value = 'Could not save the document ID.'
+  } finally {
+    copyingId.value = false
+  }
+}
 </script>
 
 <template>
   <UiModal title="Document Settings" max-width="md" @close="emit('close')">
     <div class="p-5 space-y-6">
-      <!-- Statuses -->
-      <div>
-        <h3 class="text-xs font-semibold text-(--text-faint) uppercase tracking-wide mb-3">
-          Statuses
-        </h3>
-        <button
-          type="button"
-          class="flex items-center gap-2 text-sm text-(--accent-600) hover:text-(--accent-700) cursor-pointer"
-          @click="emit('openStatusEditor')"
-        >
-          <Settings2 class="w-4 h-4" />
-          Manage Statuses
-        </button>
-      </div>
+      <section aria-labelledby="doc-statuses-title">
+        <div class="flex items-center justify-between gap-4">
+          <h3
+            id="doc-statuses-title"
+            class="text-xs font-semibold uppercase tracking-wide text-(--text-faint)"
+          >
+            Statuses
+          </h3>
+          <UiButton @click="emit('openStatusEditor')">
+            <Settings2 class="size-3.5" />
+            Manage
+          </UiButton>
+        </div>
+      </section>
 
-      <!-- Tags -->
-      <div>
-        <h3 class="text-xs font-semibold text-(--text-faint) uppercase tracking-wide mb-3">Tags</h3>
-        <div v-if="store.allTags.length > 0" class="flex flex-wrap gap-2">
-          <div v-for="tag in store.allTags" :key="tag">
+      <section aria-labelledby="doc-tags-title">
+        <h3
+          id="doc-tags-title"
+          class="mb-3 text-xs font-semibold uppercase tracking-wide text-(--text-faint)"
+        >
+          Tags
+        </h3>
+        <div v-if="store.allTags.length > 0" class="space-y-2">
+          <div class="flex flex-wrap gap-2">
             <button
+              v-for="tag in store.allTags"
+              :key="tag"
               type="button"
-              class="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[12px] font-medium cursor-pointer border transition-colors"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors"
               :class="
                 tagStyle(tag, store.tagColors, settings.dark)
                   ? 'border-transparent'
-                  : 'bg-(--accent-100) text-(--accent-700) border-transparent'
+                  : 'border-transparent bg-(--accent-100) text-(--accent-700)'
               "
               :style="tagStyle(tag, store.tagColors, settings.dark) ?? {}"
               @click="toggleColorPicker(tag, $event)"
             >
-              <span class="w-2.5 h-2.5 rounded-full border border-current opacity-60" />
+              <span class="size-2.5 rounded-full border border-current opacity-60" />
               {{ tag }}
             </button>
           </div>
+          <p class="text-xs text-(--text-faint)">Click a tag to change its color.</p>
         </div>
-        <p v-else class="text-[11px] text-(--text-faint)">
-          No tags in this document yet. Add tags to nodes to manage them here.
+        <p v-else class="text-xs text-(--text-faint)">
+          No tags yet. Add tags to nodes to manage them here.
         </p>
-        <p v-if="store.allTags.length > 0" class="text-[11px] text-(--text-faint) mt-2">
-          Click a tag to change its color.
+      </section>
+
+      <section
+        v-if="isTauri() && store.canShareDocument"
+        aria-labelledby="doc-id-title"
+        class="space-y-2"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <h3
+            id="doc-id-title"
+            class="text-xs font-semibold uppercase tracking-wide text-(--text-faint)"
+          >
+            Document ID
+          </h3>
+          <UiButton :disabled="copyingId" @click="copyDocumentId">
+            <Copy class="size-3.5" />
+            Copy
+          </UiButton>
+        </div>
+        <input
+          v-if="copiedId"
+          :value="copiedId"
+          aria-label="Document ID"
+          class="w-full rounded border border-(--border-primary) bg-(--bg-primary) px-2 py-1 font-mono text-xs text-(--text-primary)"
+          readonly
+          @focus="($event.target as HTMLInputElement).select()"
+        />
+        <p v-if="copyMessage" class="text-xs text-(--text-faint)" role="status">
+          {{ copyMessage }}
         </p>
-      </div>
+      </section>
     </div>
   </UiModal>
 

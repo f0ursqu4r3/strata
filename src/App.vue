@@ -197,9 +197,7 @@ function onSaveDraft() {
     window.alert(`A document named "${name.trim()}" already exists.`)
     return
   }
-  docsStore.saveDraft(activeId, name.trim()).then((newId) => {
-    store.loadDocument(newId)
-  })
+  docsStore.saveDraft(activeId, name.trim())
 }
 
 useAppInit({
@@ -215,7 +213,7 @@ useAppInit({
   onNewDocument,
 })
 
-useAgentBridge(() => !needsWorkspacePicker.value && Boolean(docsStore.activeId))
+useAgentBridge(() => !needsWorkspacePicker.value && store.isLoadedDocument(docsStore.activeId))
 
 useGlobalKeyboard({
   showShortcuts,

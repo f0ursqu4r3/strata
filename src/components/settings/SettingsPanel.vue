@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Minus, Plus } from 'lucide-vue-next'
 import { useSettingsStore } from '@/stores/settings'
 import { themeRegistry } from '@/data/theme-registry'
 import { UiModal, UiToggle } from '@/components/ui'
+import { isAgentBridgeWindow } from '@/composables/useAgentBridge'
+import McpSettings from './McpSettings.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const settings = useSettingsStore()
@@ -11,9 +12,11 @@ const settings = useSettingsStore()
 <template>
   <UiModal title="Settings" max-width="md" @close="emit('close')">
     <div class="p-5 space-y-6">
-      <!-- Theme -->
-      <div>
-        <h3 class="text-xs font-semibold text-(--text-faint) uppercase tracking-wide mb-3">
+      <section aria-labelledby="settings-theme-title">
+        <h3
+          id="settings-theme-title"
+          class="mb-3 text-xs font-semibold uppercase tracking-wide text-(--text-faint)"
+        >
           Theme
         </h3>
         <div class="grid grid-cols-3 gap-2">
@@ -21,95 +24,80 @@ const settings = useSettingsStore()
             type="button"
             v-for="t in themeRegistry"
             :key="t.key"
-            class="flex flex-col items-center gap-1.5 p-2 rounded-lg border-2 transition-colors cursor-pointer"
+            class="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-2 transition-colors"
             :class="
               settings.theme === t.key
                 ? 'border-(--accent-500) ring-1 ring-(--accent-500)'
                 : 'border-(--border-primary) hover:border-(--border-hover)'
             "
+            :aria-pressed="settings.theme === t.key"
             @click="settings.setTheme(t.key)"
           >
             <div
-              class="w-full h-8 rounded flex items-center gap-1 px-1.5"
+              class="flex h-8 w-full items-center gap-1 rounded px-1.5"
               :style="{ backgroundColor: t.preview.bg }"
             >
               <div class="h-1.5 w-6 rounded-full" :style="{ backgroundColor: t.preview.fg }" />
               <div class="h-1.5 w-4 rounded-full" :style="{ backgroundColor: t.preview.accent }" />
             </div>
-            <span class="text-[11px] text-(--text-tertiary) font-medium">{{ t.label }}</span>
+            <span class="text-xs font-medium text-(--text-tertiary)">{{ t.label }}</span>
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Font Size -->
-      <div>
-        <h3 class="text-xs font-semibold text-(--text-faint) uppercase tracking-wide mb-3">
-          Font Size
+      <section aria-labelledby="settings-editor-title" class="space-y-4">
+        <h3
+          id="settings-editor-title"
+          class="text-xs font-semibold uppercase tracking-wide text-(--text-faint)"
+        >
+          Editor
         </h3>
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            class="p-1.5 rounded-md border border-(--border-primary) hover:bg-(--bg-hover) text-(--text-muted) cursor-pointer"
-            aria-label="Decrease font size"
-            @click="settings.setFontSize(settings.fontSize - 1)"
-          >
-            <Minus class="w-3.5 h-3.5" />
-          </button>
-          <div class="flex-1 flex items-center gap-3">
+
+        <div class="flex items-center justify-between gap-4">
+          <label for="settings-font-size" class="min-w-0">
+            <span class="block text-sm text-(--text-secondary)">Font size</span>
+            <span class="block text-xs text-(--text-faint)">Outline rows and kanban cards</span>
+          </label>
+          <div class="flex shrink-0 items-center gap-3">
             <input
+              id="settings-font-size"
               type="range"
               :min="11"
               :max="20"
               :value="settings.fontSize"
-              aria-label="Font size"
-              class="flex-1"
+              class="w-32"
               style="accent-color: var(--accent-500)"
               @input="settings.setFontSize(Number(($event.target as HTMLInputElement).value))"
             />
-            <span class="text-sm text-(--text-tertiary) font-mono w-8 text-right">
+            <span class="w-5 text-right font-mono text-sm text-(--text-tertiary)">
               {{ settings.fontSize }}
             </span>
           </div>
-          <button
-            type="button"
-            class="p-1.5 rounded-md border border-(--border-primary) hover:bg-(--bg-hover) text-(--text-muted) cursor-pointer"
-            aria-label="Increase font size"
-            @click="settings.setFontSize(settings.fontSize + 1)"
-          >
-            <Plus class="w-3.5 h-3.5" />
-          </button>
         </div>
-        <p class="text-[11px] text-(--text-faint) mt-1.5">
-          Applies to outline rows and kanban cards
-        </p>
-      </div>
 
-      <!-- Display -->
-      <div>
-        <h3 class="text-xs font-semibold text-(--text-faint) uppercase tracking-wide mb-3">
-          Display
-        </h3>
-        <label class="flex items-center justify-between cursor-pointer mb-3">
-          <div>
-            <span class="text-sm text-(--text-secondary)">Vim keyboard mode</span>
-            <p class="text-[11px] text-(--text-faint) mt-0.5">
-              j/k to navigate, i to edit, dd to delete, o to add sibling
-            </p>
-          </div>
+        <label class="flex cursor-pointer items-center justify-between gap-4">
+          <span class="min-w-0">
+            <span class="block text-sm text-(--text-secondary)">Vim keyboard mode</span>
+            <span class="block text-xs text-(--text-faint)">
+              j/k move, i edit, dd delete, o add sibling
+            </span>
+          </span>
           <UiToggle
             :model-value="settings.vimMode"
-            class="ml-3"
             @update:model-value="settings.setVimMode($event)"
           />
         </label>
-        <label class="flex items-center justify-between cursor-pointer">
+
+        <label class="flex cursor-pointer items-center justify-between gap-4">
           <span class="text-sm text-(--text-secondary)">Show tags on rows</span>
           <UiToggle
             :model-value="settings.showTags"
             @update:model-value="settings.setShowTags($event)"
           />
         </label>
-      </div>
+      </section>
+
+      <McpSettings v-if="isAgentBridgeWindow()" />
     </div>
   </UiModal>
 </template>

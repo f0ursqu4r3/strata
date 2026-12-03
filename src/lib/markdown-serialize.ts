@@ -13,6 +13,7 @@ export interface SerializeOptions {
   statusConfig: StatusDef[]
   tagColors?: Record<string, string>
   includeTaskIds?: boolean
+  documentId?: string | null
 }
 
 export function serializeToMarkdown(opts: SerializeOptions): string {
@@ -22,6 +23,7 @@ export function serializeToMarkdown(opts: SerializeOptions): string {
   // YAML frontmatter — minimal when using default statuses
   lines.push('---')
   lines.push('doc-type: strata')
+  if (opts.documentId) lines.push(`document-id: ${opts.documentId}`)
   if (!isDefaultStatuses(statusConfig)) {
     lines.push('statuses:')
     for (const s of statusConfig) {

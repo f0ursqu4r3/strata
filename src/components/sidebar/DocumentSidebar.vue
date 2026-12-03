@@ -135,8 +135,7 @@ async function onSaveDraft(draftId: string) {
     return
   }
 
-  const newId = await docsStore.saveDraft(draftId, trimmed)
-  await docStore.loadDocument(newId)
+  await docsStore.saveDraft(draftId, trimmed)
 }
 
 async function onRevealFolder(folderPath: string) {

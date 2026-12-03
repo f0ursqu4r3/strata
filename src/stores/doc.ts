@@ -18,6 +18,7 @@ import { parseMarkdown } from '@/lib/markdown-serialize'
 import { reconcileParsed } from '@/lib/reconcile'
 import { applyAgentCommand } from '@/lib/agent-commands'
 import type { AgentCommand } from '@/lib/agent-protocol'
+import { useSettingsStore } from '@/stores/settings'
 import { SNAPSHOT_INTERVAL, TEXT_DEBOUNCE_DELAY, MAX_UNDO } from '@/lib/constants'
 import { saveViewState, loadViewState } from '@/lib/view-state'
 import {
@@ -71,6 +72,7 @@ export const useDocStore = defineStore('doc', () => {
   const viewMode = ref<ViewMode>('split')
   const ready = ref(false)
   const currentDocId = ref<string>('')
+  const documentId = ref<string | null>(null)
   let loadedFilePath: string | null = null
   const suppressTransitions = ref(false)
 
@@ -87,6 +89,7 @@ export const useDocStore = defineStore('doc', () => {
     statusConfig,
     tagColors,
     currentDocId,
+    documentId,
     flushTextDebounce: () => flushTextDebounce(),
   })
 
@@ -429,8 +432,51 @@ export const useDocStore = defineStore('doc', () => {
     dispatch(op)
   }
 
+  const canShareDocument = computed(() => {
+    return ready.value && Boolean(loadedFilePath) && currentDocId.value !== '__inbox__'
+  })
+
+  async function ensureDocumentId(): Promise<string> {
+    if (!canShareDocument.value || loadedFilePath !== sync.getFilePath()) {
+      throw new Error('Open a project document in Strata first.')
+    }
+    if (documentId.value) return documentId.value
+    const id = `doc_${crypto.randomUUID()}`
+    documentId.value = id
+    try {
+      await sync.saveToFile()
+      return id
+    } catch (error) {
+      if (documentId.value === id) documentId.value = null
+      throw error
+    }
+  }
+
+  function isLoadedDocument(docId: string): boolean {
+    return ready.value && currentDocId.value === docId
+  }
+
+  async function renameDocumentFile(oldId: string, newId: string, rename: () => Promise<void>) {
+    if (!isLoadedDocument(oldId)) {
+      await rename()
+      return
+    }
+    ready.value = false
+    try {
+      flushTextDebounce()
+      await sync.flushPendingSave()
+      await rename()
+      currentDocId.value = newId
+      loadedFilePath = sync.getFilePath()
+      sync.scheduleIndexUpdate()
+    } finally {
+      ready.value = true
+    }
+  }
+
   async function runAgentCommand(command: AgentCommand) {
     const document = sync.getFilePath()
+    const targetId = documentId.value
     if (
       !ready.value ||
       !document ||
@@ -439,8 +485,14 @@ export const useDocStore = defineStore('doc', () => {
     ) {
       throw new Error('Open a project document in Strata first.')
     }
-    if (command.action !== 'list' && command.document !== document) {
+    if (command.documentId !== undefined && command.documentId !== targetId) {
+      throw new Error('Open the document with the requested ID in Strata’s main window.')
+    }
+    if (command.action !== 'list' && !command.documentId && command.document !== document) {
       throw new Error(`Open the requested document in Strata. Current document: ${document}`)
+    }
+    if (command.action !== 'list' && !useSettingsStore().allowAgentWrites) {
+      throw new Error('Agent writes are paused in Strata. Enable them in Settings → MCP.')
     }
     if (command.action !== 'list') flushTextDebounce()
     const { result, ops } = applyAgentCommand(command, {
@@ -454,7 +506,7 @@ export const useDocStore = defineStore('doc', () => {
       const applied = dispatchBatch(ops)
       await Promise.all([applied, sync.saveToFile()])
     }
-    return result
+    return { ...result, documentId: targetId }
   }
 
   function toggleCollapsed(id: string) {
@@ -741,6 +793,7 @@ export const useDocStore = defineStore('doc', () => {
 
     currentDocId.value = docId
     loadedFilePath = null
+    documentId.value = null
 
     // Reset state
     undoStack.length = 0
@@ -797,6 +850,7 @@ export const useDocStore = defineStore('doc', () => {
       nodes.value = parsed.nodes
       statusConfig.value = parsed.statusConfig
       tagColors.value = parsed.tagColors
+      documentId.value = parsed.documentId
     } else {
       // Brand new document
       const nodeMap = new Map<string, Node>()
@@ -846,8 +900,8 @@ export const useDocStore = defineStore('doc', () => {
       selection.current = firstChild[0]!.id
     }
 
-    ready.value = true
     loadedFilePath = filePath
+    ready.value = true
     sync.scheduleIndexUpdate()
   }
 
@@ -874,6 +928,7 @@ export const useDocStore = defineStore('doc', () => {
       return
 
     const parsed = parseMarkdown(content)
+    documentId.value = parsed.documentId
     const reconciled = reconcileParsed(nodes.value, rootId.value, parsed)
 
     suppressTransitions.value = true
@@ -1202,6 +1257,7 @@ export const useDocStore = defineStore('doc', () => {
     filters.dueDate = 'all'
     currentDocId.value = ''
     loadedFilePath = null
+    documentId.value = null
   }
 
   async function resetDocument() {
@@ -1251,6 +1307,10 @@ export const useDocStore = defineStore('doc', () => {
     moveNode,
     setStatus,
     runAgentCommand,
+    ensureDocumentId,
+    canShareDocument,
+    isLoadedDocument,
+    renameDocumentFile,
     toggleCollapsed,
     tombstone,
     addTag,

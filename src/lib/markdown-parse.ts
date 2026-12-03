@@ -1,6 +1,7 @@
 import type { Node, StatusDef } from '@/types'
 import { DEFAULT_STATUSES } from '@/types'
 import { initialRank, rankAfter } from '@/lib/rank'
+import { isDocumentId } from '@/lib/agent-protocol'
 
 // ── Inline marker regexes ──
 
@@ -18,10 +19,13 @@ export interface ParseResult {
   statusConfig: StatusDef[]
   tagColors: Record<string, string>
   persistedIds: Set<string>
+  documentId: string | null
 }
 
 export function parseMarkdown(content: string): ParseResult {
   const { frontmatter, body } = splitFrontmatter(content)
+  const id = frontmatter.match(/^document-id:[ \t]*(\S+)[ \t]*\r?$/m)?.[1]
+  const documentId = id && isDocumentId(id) ? id : null
   const statusConfig = parseFrontmatterStatuses(frontmatter)
   const tagColors = parseFrontmatterTagColors(frontmatter)
   const defaultStatus = statusConfig[0]?.id ?? 'todo'
@@ -187,7 +191,7 @@ export function parseMarkdown(content: string): ParseResult {
     stack.push({ id, depth })
   }
 
-  return { nodes, rootId, statusConfig, tagColors, persistedIds }
+  return { nodes, rootId, statusConfig, tagColors, persistedIds, documentId }
 }
 
 // ── Frontmatter helpers ──

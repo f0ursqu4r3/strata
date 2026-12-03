@@ -12,6 +12,7 @@ interface DocSyncDeps {
   statusConfig: Ref<StatusDef[]>
   tagColors: Ref<Record<string, string>>
   currentDocId: Ref<string>
+  documentId: Ref<string | null>
   flushTextDebounce: () => void
 }
 
@@ -73,6 +74,7 @@ export function useDocSync(deps: DocSyncDeps) {
       statusConfig: deps.statusConfig.value,
       tagColors: deps.tagColors.value,
       includeTaskIds: true,
+      documentId: deps.documentId.value,
     })
     const write = (pendingWrite?.catch(() => {}) ?? Promise.resolve()).then(async () => {
       const { writeFile } = await import('@/lib/fs')

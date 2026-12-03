@@ -87,7 +87,7 @@ export function useDocumentRename() {
     } else {
       // Regular rename
       if (trimmed && !renameConflict.value) {
-        docsStore.renameDocument(id, trimmed)
+        await docsStore.renameDocument(id, trimmed)
       }
     }
   }

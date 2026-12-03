@@ -1,10 +1,19 @@
+type DocumentTarget =
+  | { document: string; documentId?: never }
+  | { documentId: string; document?: never }
+
 export type AgentCommand =
-  | { action: 'list' }
-  | { action: 'add'; document: string; actor: string; parent?: string; text: string }
-  | { action: 'status'; document: string; actor: string; task: string; status: string }
-  | { action: 'note'; document: string; actor: string; task: string; text: string }
+  | { action: 'list'; documentId?: string }
+  | (DocumentTarget & { action: 'add'; actor: string; parent?: string; text: string })
+  | (DocumentTarget & { action: 'status'; actor: string; task: string; status: string })
+  | (DocumentTarget & { action: 'note'; actor: string; task: string; text: string })
 
 const ACTOR = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/
+const DOCUMENT_ID = /^doc_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+export function isDocumentId(value: string): boolean {
+  return DOCUMENT_ID.test(value)
+}
 
 export function parseAgentCommand(value: unknown): AgentCommand {
   if (!value || typeof value !== 'object') throw new Error('Expected a command object.')
@@ -16,8 +25,11 @@ export function parseAgentCommand(value: unknown): AgentCommand {
     }
     return value.trim()
   }
-  if (fields.action === 'list') return { action: 'list' }
-  const document = required('document')
+  const documentId = fields.documentId === undefined ? undefined : required('documentId', 40)
+  if (documentId !== undefined && !isDocumentId(documentId))
+    throw new Error('Use the ID from Copy document ID in Strata.')
+  if (fields.action === 'list') return { action: 'list', documentId }
+  const target: DocumentTarget = documentId ? { documentId } : { document: required('document') }
   const actor = required('actor', 64)
   if (!ACTOR.test(actor))
     throw new Error('Use letters, digits, periods, underscores or dashes for the agent name.')
@@ -27,7 +39,7 @@ export function parseAgentCommand(value: unknown): AgentCommand {
       if (/[\r\n]/.test(text)) throw new Error('Use a single line for the task title.')
       return {
         action: 'add',
-        document,
+        ...target,
         actor,
         text,
         parent: fields.parent === undefined ? undefined : required('parent'),
@@ -36,13 +48,13 @@ export function parseAgentCommand(value: unknown): AgentCommand {
     case 'status':
       return {
         action: 'status',
-        document,
+        ...target,
         actor,
         task: required('task'),
         status: required('status'),
       }
     case 'note':
-      return { action: 'note', document, actor, task: required('task'), text: required('text') }
+      return { action: 'note', ...target, actor, task: required('task'), text: required('text') }
     default:
       throw new Error('Unknown agent command.')
   }

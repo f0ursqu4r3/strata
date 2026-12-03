@@ -1,5 +1,9 @@
 # Strata File Format
 
+**Copy document ID** saves an ID in the `document-id` frontmatter field for MCP access.
+Keep this field when you rename or move a document. Remove it from a duplicate before
+copying an ID for the new document.
+
 Strata saves task IDs as HTML comments at the end of task lines, for example
 `<!-- strata-id: n-0 -->`. Keep the comment with its task when moving or editing
 the task in another editor. Keep IDs unique within a document. Strata can read

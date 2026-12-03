@@ -634,6 +634,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             agent_bridge::take_agent_request,
             agent_bridge::answer_agent_request,
+            agent_bridge::mcp_helper_path,
+            agent_bridge::test_mcp_connection,
             open_window,
             set_capture_shortcut,
             list_workspace_files,

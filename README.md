@@ -38,6 +38,30 @@ Your documents are plain `.md` files that live on your filesystem. Open them in 
 
 ## Track agent work
 
+### MCP
+
+Strata bundles a local MCP server. Open **Settings → MCP** to copy your Codex setup command or
+the helper path for another client. Use **Test connection** to check that the helper can reach
+Strata. Turn off **Allow agent writes** to pause updates while agents can still list tasks.
+
+For Codex on macOS, the setup command is:
+
+```sh
+codex mcp add strata -- /Applications/Strata.app/Contents/MacOS/strata-mcp
+```
+
+Open the project in Strata's main window. In **Document Settings**, select
+**Copy document ID**. Give the ID to your agent:
+
+> Use Strata document `<document ID>` to track your work. Create a task and update its status as
+> you work. Give each sub-agent the document ID, the parent task ID, and a distinct actor name.
+
+The server offers `list_tasks`, `add_task`, `set_status`, and `add_note`. Calls require the
+document with that ID to be open in Strata's main window. The ID stays with the Markdown file
+when you rename or move it.
+
+### CLI
+
 Open your project document in the main Strata desktop window. From this checkout, run `bun run agent list` to get the document path, task IDs, and status IDs. Each agent can use its own `--actor` name. The CLI returns JSON.
 
 ```sh

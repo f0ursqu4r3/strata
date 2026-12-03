@@ -96,3 +96,55 @@ pub(crate) fn answer_agent_request(
     fs::write(&temporary, response.to_string()).map_err(|error| error.to_string())?;
     fs::rename(temporary, path.join(format!("{id}.response"))).map_err(|error| error.to_string())
 }
+
+fn helper_path() -> Result<PathBuf, String> {
+    let name = if cfg!(windows) {
+        "strata-mcp.exe"
+    } else {
+        "strata-mcp"
+    };
+    let path = std::env::current_exe()
+        .map_err(|error| error.to_string())?
+        .with_file_name(name);
+    if !path.is_file() {
+        return Err("The Strata MCP helper is missing. Reinstall or rebuild Strata.".into());
+    }
+    Ok(path)
+}
+
+#[tauri::command]
+pub(crate) fn mcp_helper_path() -> Result<String, String> {
+    helper_path()?
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "The Strata install path contains characters that cannot be displayed.".into())
+}
+
+#[tauri::command]
+pub(crate) async fn test_mcp_connection() -> Result<(), String> {
+    let helper = helper_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut command = std::process::Command::new(helper);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let result = command
+            .arg("--test")
+            .output()
+            .map_err(|error| error.to_string())?;
+        if result.status.success() {
+            return Ok(());
+        }
+        let message = String::from_utf8_lossy(&result.stderr);
+        Err(message
+            .trim()
+            .trim_start_matches("Error: ")
+            .trim_matches('"')
+            .to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}

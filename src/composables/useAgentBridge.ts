@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, readonly, ref } from 'vue'
 import { parseAgentCommand } from '@/lib/agent-protocol'
 import { isTauri } from '@/lib/platform'
 import { useDocStore } from '@/stores/doc'
@@ -10,8 +10,15 @@ interface Request {
   content: string
 }
 
+const latestRequestTime = ref<number | null>(null)
+export const lastAgentRequestAt = readonly(latestRequestTime)
+
+export function isAgentBridgeWindow(): boolean {
+  return isTauri() && getCurrentWindow().label === 'main'
+}
+
 export function useAgentBridge(isProjectOpen: () => boolean) {
-  if (!isTauri() || getCurrentWindow().label !== 'main') return
+  if (!isAgentBridgeWindow()) return
   const store = useDocStore()
   let timer: ReturnType<typeof setTimeout>
   let stopped = false
@@ -30,10 +37,15 @@ export function useAgentBridge(isProjectOpen: () => boolean) {
         ) {
           throw new Error('The request expired before Strata could apply it.')
         }
-        if (!isProjectOpen()) throw new Error('Open a project document in Strata first.')
-        response = {
-          ok: true,
-          result: await store.runAgentCommand(parseAgentCommand(envelope.command)),
+        if (envelope.command?.action === 'ping') {
+          response = { ok: true, result: { pong: true } }
+        } else {
+          latestRequestTime.value = Date.now()
+          if (!isProjectOpen()) throw new Error('Open a project document in Strata first.')
+          response = {
+            ok: true,
+            result: await store.runAgentCommand(parseAgentCommand(envelope.command)),
+          }
         }
       } catch (error) {
         response = { ok: false, error: error instanceof Error ? error.message : String(error) }

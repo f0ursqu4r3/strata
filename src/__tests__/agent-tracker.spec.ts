@@ -117,6 +117,71 @@ describe('agent tracker', () => {
     expect(files.get(document)).toBe(fixture)
   })
 
+  it('pauses agent writes while keeping reads and board edits available', async () => {
+    const store = useDocStore()
+    await store.loadDocument('Project.md')
+    const documentId = await store.ensureDocumentId()
+    const [task] = store.getChildren(store.rootId)
+    useSettingsStore().allowAgentWrites = false
+    const update = {
+      action: 'status',
+      documentId,
+      actor: 'lead',
+      task: task!.id,
+      status: 'done',
+    } as const
+
+    await expect(store.runAgentCommand({ action: 'list', documentId })).resolves.toMatchObject({
+      documentId,
+      tasks: expect.arrayContaining([expect.objectContaining({ id: task!.id, status: 'todo' })]),
+    })
+    await expect(store.runAgentCommand(update)).rejects.toThrow('Agent writes are paused')
+    await expect(
+      store.runAgentCommand({ ...update, document, documentId: undefined }),
+    ).rejects.toThrow('Agent writes are paused')
+    store.setStatus(task!.id, 'blocked')
+    expect(store.nodes.get(task!.id)?.status).toBe('blocked')
+
+    useSettingsStore().allowAgentWrites = true
+    await store.runAgentCommand(update)
+    expect(store.nodes.get(task!.id)?.status).toBe('done')
+  })
+
+  it('uses the same document ID after a move and rejects a different open document', async () => {
+    const store = useDocStore()
+    await store.loadDocument('Project.md')
+    const documentId = await store.ensureDocumentId()
+    expect(files.get(document)).toContain(`document-id: ${documentId}`)
+    const moved = '/workspace/archive/Renamed.md'
+    await store.renameDocumentFile('Project.md', 'archive/Renamed.md', async () => {
+      files.set(moved, files.get(document)!)
+      files.delete(document)
+    })
+
+    await expect(store.runAgentCommand({ action: 'list', documentId })).resolves.toMatchObject({
+      document: moved,
+      documentId,
+    })
+    await store.runAgentCommand({ action: 'add', documentId, actor: 'lead', text: 'Track release' })
+    expect(files.get(moved)).toContain('Track release')
+    expect(files.has(document)).toBe(false)
+    await store.loadDocument('archive/Renamed.md')
+    await expect(store.runAgentCommand({ action: 'list', documentId })).resolves.toMatchObject({
+      document: moved,
+      documentId,
+    })
+
+    files.set(document, fixture)
+    await store.loadDocument('Project.md')
+    await expect(store.runAgentCommand({ action: 'list', documentId })).rejects.toThrow(
+      'Open the document with the requested ID',
+    )
+    await expect(
+      store.runAgentCommand({ action: 'add', documentId, actor: 'lead', text: 'Wrong board' }),
+    ).rejects.toThrow('Open the document with the requested ID')
+    expect(files.get(document)).toBe(fixture)
+  })
+
   it('keeps persisted IDs when a task moves and its title changes in Markdown', () => {
     const original = parseMarkdown('- [ ] Parent\n  - [ ] Task  <!-- strata-id: task-id -->\n')
     const incoming = parseMarkdown('- [ ] Renamed  <!-- strata-id: task-id -->\n- [ ] Parent\n')

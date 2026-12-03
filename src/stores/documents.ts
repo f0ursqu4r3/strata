@@ -257,9 +257,6 @@ export const useDocumentsStore = defineStore('documents', () => {
     const settings = useSettingsStore()
     const workspace = settings.workspacePath
 
-    // Read existing draft content
-    const content = await readFile(`${workspace}/${draftId}`)
-
     // Build new path in workspace
     const newRelPath = folder ? `${folder}/${name}.md` : `${name}.md`
 
@@ -268,11 +265,12 @@ export const useDocumentsStore = defineStore('documents', () => {
       await ensureDir(`${workspace}/${folder}`)
     }
 
-    // Write to new location
-    await writeFile(`${workspace}/${newRelPath}`, content)
-
-    // Delete draft file
-    await deleteFile(`${workspace}/${draftId}`)
+    const { useDocStore } = await import('@/stores/doc')
+    await useDocStore().renameDocumentFile(draftId, newRelPath, async () => {
+      const content = await readFile(`${workspace}/${draftId}`)
+      await writeFile(`${workspace}/${newRelPath}`, content)
+      await deleteFile(`${workspace}/${draftId}`)
+    })
 
     // Update documents list
     documents.value = documents.value.map((d) =>
@@ -305,7 +303,16 @@ export const useDocumentsStore = defineStore('documents', () => {
       await ensureDir(`${workspace}/${parentOfNew}`)
     }
 
-    await renameFile(`${workspace}/${oldPath}`, `${workspace}/${newPath}`)
+    const rename = () => renameFile(`${workspace}/${oldPath}`, `${workspace}/${newPath}`)
+    const oldActive = activeId.value
+    if (oldActive.startsWith(oldPath + '/')) {
+      const newActive = newPath + oldActive.substring(oldPath.length)
+      const { useDocStore } = await import('@/stores/doc')
+      await useDocStore().renameDocumentFile(oldActive, newActive, rename)
+      if (activeId.value === oldActive) activeId.value = newActive
+    } else {
+      await rename()
+    }
 
     // Update folders list
     folders.value = folders.value.map((f) =>
@@ -387,10 +394,10 @@ export const useDocumentsStore = defineStore('documents', () => {
     })
   }
 
-  function renameDocument(docId: string, name: string): void {
+  async function renameDocument(docId: string, name: string): Promise<void> {
     if (nameConflicts(name, docId)) return // silently skip if name taken
     if (isFileSystemMode()) {
-      renameDocumentFile(docId, name)
+      await renameDocumentFile(docId, name)
       return
     }
     renameDoc(docId, name)
@@ -404,9 +411,9 @@ export const useDocumentsStore = defineStore('documents', () => {
     // Preserve directory prefix from old ID (e.g., "notes/Old.md" → "notes/")
     const dirPrefix = oldId.includes('/') ? oldId.substring(0, oldId.lastIndexOf('/') + 1) : ''
     const newRelPath = `${dirPrefix}${newName}.md`
-    await renameFile(
-      `${settings.workspacePath}/${oldId}`,
-      `${settings.workspacePath}/${newRelPath}`,
+    const { useDocStore } = await import('@/stores/doc')
+    await useDocStore().renameDocumentFile(oldId, newRelPath, () =>
+      renameFile(`${settings.workspacePath}/${oldId}`, `${settings.workspacePath}/${newRelPath}`),
     )
     documents.value = documents.value.map((d) =>
       d.id === oldId ? { ...d, id: newRelPath, name: newRelPath.replace(/\.md$/, '') } : d,

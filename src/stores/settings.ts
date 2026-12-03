@@ -37,6 +37,7 @@ interface PersistedSettings {
   vimMode?: boolean
   openMode?: OpenMode
   singleFilePath?: string
+  allowAgentWrites?: boolean
 }
 
 function loadSettings(): {
@@ -50,6 +51,7 @@ function loadSettings(): {
   vimMode: boolean
   openMode: OpenMode
   singleFilePath: string
+  allowAgentWrites: boolean
 } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -81,6 +83,7 @@ function loadSettings(): {
         vimMode: parsed.vimMode ?? false,
         openMode: parsed.openMode ?? 'folder',
         singleFilePath: parsed.singleFilePath ?? '',
+        allowAgentWrites: parsed.allowAgentWrites ?? true,
       }
     }
   } catch {
@@ -100,6 +103,7 @@ function loadSettings(): {
     vimMode: false,
     openMode: 'folder' as OpenMode,
     singleFilePath: '',
+    allowAgentWrites: true,
   }
 }
 
@@ -115,6 +119,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const vimMode = ref(saved.vimMode)
   const openMode = ref<OpenMode>(saved.openMode)
   const singleFilePath = ref(saved.singleFilePath)
+  const allowAgentWrites = ref(saved.allowAgentWrites)
 
   const resolvedShortcuts = computed<ShortcutDef[]>(() => {
     return DEFAULT_SHORTCUTS.map((def) => {
@@ -140,6 +145,7 @@ export const useSettingsStore = defineStore('settings', () => {
         vimMode: vimMode.value,
         openMode: openMode.value,
         singleFilePath: singleFilePath.value,
+        allowAgentWrites: allowAgentWrites.value,
       }),
     )
   }
@@ -259,6 +265,7 @@ export const useSettingsStore = defineStore('settings', () => {
       vimMode,
       openMode,
       singleFilePath,
+      allowAgentWrites,
     ],
     persist,
   )
@@ -282,6 +289,7 @@ export const useSettingsStore = defineStore('settings', () => {
     workspacePath,
     openMode,
     singleFilePath,
+    allowAgentWrites,
     updateShortcut,
     resetShortcut,
     resetAllShortcuts,
