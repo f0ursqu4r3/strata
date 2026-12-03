@@ -28,6 +28,20 @@ const lastAgentByCard = computed(() => {
   return actors
 })
 
+const cardIndents = computed(() => {
+  const indents = new Map<string, string>()
+  for (const column of store.kanbanColumns) {
+    const depths = new Map<string, number>()
+    for (const node of column.nodes) {
+      const parentDepth = node.parentId ? depths.get(node.parentId) : undefined
+      const depth = parentDepth === undefined ? 0 : parentDepth + 1
+      depths.set(node.id, depth)
+      if (depth > 0) indents.set(node.id, `${depth * 0.75}rem`)
+    }
+  }
+  return indents
+})
+
 const flashingCards = ref(new Set<string>())
 const flashTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 const prevStatuses = new Map<string, string>()
@@ -194,7 +208,12 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
           <!-- Cards -->
           <div class="flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-1.5">
             <TransitionGroup name="kanban-card" tag="div" class="flex flex-col gap-1.5">
-              <div v-for="(node, nodeIdx) in col.nodes" :key="node.id">
+              <div
+                v-for="(node, nodeIdx) in col.nodes"
+                :key="node.id"
+                class="ms-[min(var(--card-indent,0px),25%)]"
+                :style="{ '--card-indent': cardIndents.get(node.id) }"
+              >
                 <!-- Drop placeholder before this card -->
                 <div
                   v-if="dragOverColumn === col.def.id && dropInsertIndex === nodeIdx"
