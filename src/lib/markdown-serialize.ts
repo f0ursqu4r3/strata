@@ -12,6 +12,7 @@ export interface SerializeOptions {
   rootId: string
   statusConfig: StatusDef[]
   tagColors?: Record<string, string>
+  includeTaskIds?: boolean
 }
 
 export function serializeToMarkdown(opts: SerializeOptions): string {
@@ -95,7 +96,8 @@ export function serializeToMarkdown(opts: SerializeOptions): string {
       }
 
       const suffix = meta.length > 0 ? '  ' + meta.join(' ') : ''
-      lines.push(`${indent}- ${checkbox}${firstLine}${suffix}`)
+      const taskId = opts.includeTaskIds ? `  <!-- strata-id: ${child.id} -->` : ''
+      lines.push(`${indent}- ${checkbox}${firstLine}${suffix}${taskId}`)
 
       // Continuation lines for multiline text
       for (let i = 1; i < textLines.length; i++) {

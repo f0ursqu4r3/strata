@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { renderInlineMarkdown } from '@/lib/inline-markdown'
 import { dueDateUrgency, formatDueDate } from '@/lib/due-date'
 import { getTitle } from '@/lib/text-utils'
+import { getLastAgent } from '@/lib/agent-commands'
 import type { Node } from '@/types'
 import ContextMenu from '../shared/ContextMenu.vue'
 import ColumnContextMenu from './ColumnContextMenu.vue'
@@ -17,6 +18,15 @@ import { tagStyle } from '@/lib/tag-colors'
 import { TRANSITION_STATUS_FLASH } from '@/lib/constants'
 
 const store = useDocStore()
+
+const lastAgentByCard = computed(() => {
+  const actors = new Map<string, string>()
+  for (const node of store.kanbanNodes) {
+    const actor = getLastAgent(node.text)
+    if (actor) actors.set(node.id, actor)
+  }
+  return actors
+})
 
 const flashingCards = ref(new Set<string>())
 const flashTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
@@ -238,6 +248,13 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                       {{ store.breadcrumb(node.id) }}
                     </span>
                     <span v-if="childCount(node) > 0"> {{ childCount(node) }} children </span>
+                    <span
+                      v-if="lastAgentByCard.has(node.id)"
+                      class="truncate"
+                      :title="`Last agent update: ${lastAgentByCard.get(node.id)}`"
+                    >
+                      {{ lastAgentByCard.get(node.id) }}
+                    </span>
                   </div>
                   <!-- Due date -->
                   <div class="relative mt-1" v-if="node.dueDate || editingDateCardId === node.id">

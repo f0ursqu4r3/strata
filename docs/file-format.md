@@ -1,5 +1,10 @@
 # Strata File Format
 
+Strata saves task IDs as HTML comments at the end of task lines, for example
+`<!-- strata-id: n-0 -->`. Keep the comment with its task when moving or editing
+the task in another editor. Keep IDs unique within a document. Strata can read
+older documents without these comments and adds them on save.
+
 Strata documents are plain `.md` files with YAML frontmatter. This page describes the format so that AI agents, scripts, and external editors can read and write Strata files correctly.
 
 ## Frontmatter
@@ -178,6 +183,9 @@ tag-colors:
 ```
 
 ## Rules for agents
+
+When the project is open in the desktop app, use the [agent CLI](../README.md#track-agent-work) to
+update tasks through the live board.
 
 1. **Always include frontmatter** with at least `doc-type: strata`.
 2. **Use 2-space indentation** for nesting. No tabs.

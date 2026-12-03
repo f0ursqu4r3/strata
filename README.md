@@ -36,6 +36,22 @@ Your documents are plain `.md` files that live on your filesystem. Open them in 
 
 **Export** — JSON, Markdown, OPML, or plain text. Exports respect your current zoom level.
 
+## Track agent work
+
+Open your project document in the main Strata desktop window. From this checkout, run `bun run agent list` to get the document path, task IDs, and status IDs. Each agent can use its own `--actor` name. The CLI returns JSON.
+
+```sh
+bun run agent add --document "$PROJECT" --actor lead --text "Ship the release"
+bun run agent add --document "$PROJECT" --actor docs --parent "$PARENT_ID" --text "Write release notes"
+bun run agent status --document "$PROJECT" --actor docs --task "$TASK_ID" --status in_progress
+bun run agent note --document "$PROJECT" --actor docs --task "$TASK_ID" --text "Release notes drafted."
+bun run agent status --document "$PROJECT" --actor docs --task "$TASK_ID" --status done
+```
+
+Set `PROJECT` to the path from `list`. Set `PARENT_ID` and `TASK_ID` to the IDs returned when you add the tasks. For custom columns, use the status IDs from `list`.
+
+Keep the target document open during the run. Strata applies updates in the open document and saves them to Markdown. The board shows the last agent to update each card. Agents running as your local user can send commands to the desktop app.
+
 ## File format
 
 Strata documents are regular markdown files. The format is simple enough to write by hand and documented in [docs/file-format.md](docs/file-format.md).

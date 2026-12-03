@@ -16,6 +16,8 @@ import { useDocSync } from './doc-sync'
 import { buildCompensatingOp } from '@/lib/undo-ops'
 import { parseMarkdown } from '@/lib/markdown-serialize'
 import { reconcileParsed } from '@/lib/reconcile'
+import { applyAgentCommand } from '@/lib/agent-commands'
+import type { AgentCommand } from '@/lib/agent-protocol'
 import { SNAPSHOT_INTERVAL, TEXT_DEBOUNCE_DELAY, MAX_UNDO } from '@/lib/constants'
 import { saveViewState, loadViewState } from '@/lib/view-state'
 import {
@@ -69,6 +71,7 @@ export const useDocStore = defineStore('doc', () => {
   const viewMode = ref<ViewMode>('split')
   const ready = ref(false)
   const currentDocId = ref<string>('')
+  let loadedFilePath: string | null = null
   const suppressTransitions = ref(false)
 
   // ── Status configuration (per-document) ──
@@ -242,14 +245,14 @@ export const useDocStore = defineStore('doc', () => {
     lastSeq.value = ops[ops.length - 1]!.seq
     opsSinceSnapshot.value += ops.length
 
-    for (const op of ops) await saveOp(op)
-
     // Update search index for content-changing ops
     if (ops.some((op) => INDEXED_OP_TYPES.has(op.type))) {
       sync.scheduleIndexUpdate()
     }
 
     sync.scheduleFileSave()
+
+    for (const op of ops) await saveOp(op)
 
     if (opsSinceSnapshot.value >= SNAPSHOT_INTERVAL) {
       await takeSnapshot()
@@ -424,6 +427,34 @@ export const useDocStore = defineStore('doc', () => {
   function setStatus(id: string, status: Status) {
     const op = makeOp('setStatus', { type: 'setStatus', id, status })
     dispatch(op)
+  }
+
+  async function runAgentCommand(command: AgentCommand) {
+    const document = sync.getFilePath()
+    if (
+      !ready.value ||
+      !document ||
+      loadedFilePath !== document ||
+      currentDocId.value === '__inbox__'
+    ) {
+      throw new Error('Open a project document in Strata first.')
+    }
+    if (command.action !== 'list' && command.document !== document) {
+      throw new Error(`Open the requested document in Strata. Current document: ${document}`)
+    }
+    if (command.action !== 'list') flushTextDebounce()
+    const { result, ops } = applyAgentCommand(command, {
+      nodes: nodes.value,
+      rootId: rootId.value,
+      statuses: statusConfig.value,
+      editingId: editing.id,
+      document,
+    })
+    if (command.action !== 'list') {
+      const applied = dispatchBatch(ops)
+      await Promise.all([applied, sync.saveToFile()])
+    }
+    return result
   }
 
   function toggleCollapsed(id: string) {
@@ -709,6 +740,7 @@ export const useDocStore = defineStore('doc', () => {
     }
 
     currentDocId.value = docId
+    loadedFilePath = null
 
     // Reset state
     undoStack.length = 0
@@ -747,7 +779,7 @@ export const useDocStore = defineStore('doc', () => {
   }
 
   async function initFromFile() {
-    const filePath = await sync.getFilePath()
+    const filePath = sync.getFilePath()
     if (!filePath) return
 
     const { readFile } = await import('@/lib/fs')
@@ -815,11 +847,12 @@ export const useDocStore = defineStore('doc', () => {
     }
 
     ready.value = true
+    loadedFilePath = filePath
     sync.scheduleIndexUpdate()
   }
 
   async function refreshFromFile() {
-    const filePath = await sync.getFilePath()
+    const filePath = sync.getFilePath()
     if (!filePath) return
 
     const { readFile } = await import('@/lib/fs')
@@ -831,7 +864,14 @@ export const useDocStore = defineStore('doc', () => {
       return
     }
 
-    if (!content.trim()) return
+    if (
+      !content.trim() ||
+      loadedFilePath !== filePath ||
+      sync.getFilePath() !== filePath ||
+      sync.hasUnsavedChanges() ||
+      _textDebounceTimers.size
+    )
+      return
 
     const parsed = parseMarkdown(content)
     const reconciled = reconcileParsed(nodes.value, rootId.value, parsed)
@@ -1161,6 +1201,7 @@ export const useDocStore = defineStore('doc', () => {
     filters.tag = null
     filters.dueDate = 'all'
     currentDocId.value = ''
+    loadedFilePath = null
   }
 
   async function resetDocument() {
@@ -1209,6 +1250,7 @@ export const useDocStore = defineStore('doc', () => {
     flushTextDebounce,
     moveNode,
     setStatus,
+    runAgentCommand,
     toggleCollapsed,
     tombstone,
     addTag,

@@ -8,6 +8,7 @@ const STATUS_RE = /\s*!status\(([^)]+)\)/
 const DUE_RE = /\s*@due\((\d{4}-\d{2}-\d{2})\)/
 const COLLAPSED_RE = /\s*!collapsed\b/
 const TAG_SUFFIX_RE = /(?:\s+#[\w-]+)+\s*$/
+const TASK_ID_RE = /\s+<!-- strata-id: ([\w-]+) -->\s*$/
 
 // ── Parse ──
 
@@ -16,6 +17,7 @@ export interface ParseResult {
   rootId: string
   statusConfig: StatusDef[]
   tagColors: Record<string, string>
+  persistedIds: Set<string>
 }
 
 export function parseMarkdown(content: string): ParseResult {
@@ -48,6 +50,8 @@ export function parseMarkdown(content: string): ParseResult {
   })
 
   const lines = body.split('\n')
+  const reservedIds = new Set(lines.flatMap((line) => line.match(TASK_ID_RE)?.[1] ?? []))
+  const persistedIds = new Set<string>()
   // Stack tracks parent resolution: { id, depth }
   const stack: { id: string; depth: number }[] = [{ id: rootId, depth: -1 }]
   // Track last pos per parent to generate ordered positions
@@ -103,6 +107,8 @@ export function parseMarkdown(content: string): ParseResult {
     const depth = Math.floor(indentStr.length / 2)
     const isChecked = cbMatch ? cbMatch[2] === 'x' : false
     let lineContent = cbMatch ? cbMatch[3]! : plainMatch![2]!
+    const persistedId = lineContent.match(TASK_ID_RE)?.[1]
+    if (persistedId) lineContent = lineContent.replace(TASK_ID_RE, '')
 
     // Extract status — resolve human-readable label to internal id
     // Explicit !status() takes precedence over checkbox state
@@ -159,7 +165,13 @@ export function parseMarkdown(content: string): ParseResult {
 
     const parentCount = childCountByParent.get(parentId) ?? 0
     childCountByParent.set(parentId, parentCount + 1)
-    const id = parentId === 'n-root' ? `n-${parentCount}` : `${parentId}-${parentCount}`
+    let id = parentId === rootId ? `n-${parentCount}` : `${parentId}-${parentCount}`
+    if (persistedId && !nodes.has(persistedId)) {
+      id = persistedId
+      persistedIds.add(id)
+    } else {
+      while (reservedIds.has(id) || nodes.has(id)) id += '-'
+    }
     nodes.set(id, {
       id,
       parentId,
@@ -175,7 +187,7 @@ export function parseMarkdown(content: string): ParseResult {
     stack.push({ id, depth })
   }
 
-  return { nodes, rootId, statusConfig, tagColors }
+  return { nodes, rootId, statusConfig, tagColors, persistedIds }
 }
 
 // ── Frontmatter helpers ──

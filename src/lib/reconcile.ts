@@ -5,6 +5,7 @@ export interface ParsedTree {
   rootId: string
   statusConfig: StatusDef[]
   tagColors: Record<string, string>
+  persistedIds?: Set<string>
 }
 
 /**
@@ -45,8 +46,12 @@ export function reconcileParsed(
   idMap.set(newRootId, oldRootId)
 
   function matchLevel(oldParentId: string, newParentId: string) {
-    const oldKids = childrenOf(oldMap, oldParentId)
-    const newKids = childrenOf(newMap, newParentId)
+    const oldKids = childrenOf(oldMap, oldParentId).filter((n) => !parsed.persistedIds?.has(n.id))
+    const allNewKids = childrenOf(newMap, newParentId)
+    for (const kid of allNewKids) {
+      if (parsed.persistedIds?.has(kid.id)) matchLevel(kid.id, kid.id)
+    }
+    const newKids = allNewKids.filter((n) => !parsed.persistedIds?.has(n.id))
 
     // Build text → indices for old children
     const oldByText = new Map<string, number[]>()
@@ -103,6 +108,15 @@ export function reconcileParsed(
   matchLevel(oldRootId, newRootId)
 
   // Rebuild nodes map with resolved IDs
+  const usedIds = new Set([...idMap.values(), ...(parsed.persistedIds ?? [])])
+  for (const id of newMap.keys()) {
+    if (idMap.has(id) || parsed.persistedIds?.has(id)) continue
+    let available = id
+    while (usedIds.has(available)) available += '-'
+    idMap.set(id, available)
+    usedIds.add(available)
+  }
+
   const result = new Map<string, Node>()
   for (const [newId, node] of newMap) {
     const resolvedId = idMap.get(newId) ?? newId

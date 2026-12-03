@@ -8,6 +8,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri::menu::{MenuBuilder, MenuItem, SubmenuBuilder};
 
+mod agent_bridge;
+
 // ── App state for file watcher ──
 
 struct AppState {
@@ -630,6 +632,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            agent_bridge::take_agent_request,
+            agent_bridge::answer_agent_request,
             open_window,
             set_capture_shortcut,
             list_workspace_files,

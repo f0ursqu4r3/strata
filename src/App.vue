@@ -54,6 +54,7 @@ import {
 } from '@/lib/platform'
 import WorkspacePicker from '@/components/overlays/WorkspacePicker.vue'
 import { useAppInit } from '@/composables/useAppInit'
+import { useAgentBridge } from '@/composables/useAgentBridge'
 import { useGlobalKeyboard } from '@/composables/useGlobalKeyboard'
 import type { ViewMode } from '@/types'
 import { tagStyle } from '@/lib/tag-colors'
@@ -213,6 +214,8 @@ useAppInit({
   onSaveDraft,
   onNewDocument,
 })
+
+useAgentBridge(() => !needsWorkspacePicker.value && Boolean(docsStore.activeId))
 
 useGlobalKeyboard({
   showShortcuts,
