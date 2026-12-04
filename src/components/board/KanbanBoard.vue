@@ -207,7 +207,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
         >
           <!-- Column header -->
           <div
-            class="flex items-center gap-2 px-3 pt-3 pb-2 text-[13px] font-semibold text-(--text-tertiary)"
+            class="flex items-center gap-2 px-3 pt-3 pb-0 text-[13px] font-semibold text-(--text-tertiary)"
           >
             <span
               class="w-2.5 h-2.5 rounded-full shrink-0"
@@ -222,7 +222,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
           </div>
 
           <!-- Cards -->
-          <div class="flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-1.5">
+          <div class="flex-1 overflow-y-auto px-2 pt-2.5 pb-2 flex flex-col gap-1.5">
             <TransitionGroup name="kanban-card" tag="div" class="flex flex-col gap-1.5">
               <div
                 v-for="(node, nodeIdx) in col.nodes"
@@ -237,7 +237,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                 />
                 <div
                   :data-card-id="node.id"
-                  class="group/card bg-(--bg-secondary) border rounded-md px-3 py-2.5 cursor-grab transition-[box-shadow,border-color,opacity] hover:border-(--border-hover) hover:shadow-sm active:cursor-grabbing select-none"
+                  class="group/card relative bg-(--bg-secondary) border rounded-md px-3 py-2.5 cursor-grab transition-[box-shadow,border-color,opacity] hover:border-(--border-hover) hover:shadow-sm active:cursor-grabbing select-none"
                   :class="{
                     'border-(--accent-500) shadow-[0_0_0_1px_var(--accent-500)]':
                       store.selection.current === node.id && dragNodeId !== node.id,
@@ -257,6 +257,38 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                   @dblclick="onCardDblClick(node)"
                   @contextmenu="onCardContextMenu($event, node)"
                 >
+                  <!-- Actions overlay: floats over the card's top edge, like message reactions -->
+                  <div
+                    v-if="dragNodeId !== node.id && editingCardId !== node.id"
+                    data-card-actions
+                    class="absolute -top-2.5 right-2 z-10 flex items-center gap-0.5 rounded-md border border-(--border-primary) bg-(--bg-secondary) p-0.5 shadow-md opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100 touch-show"
+                    :class="{
+                      'opacity-100!':
+                        editingDateCardId === node.id || editingTagsCardId === node.id,
+                    }"
+                    @pointerdown.stop
+                    @dblclick.stop
+                  >
+                    <button
+                      type="button"
+                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
+                      :title="node.dueDate ? 'Change due date' : 'Set due date'"
+                      :aria-label="node.dueDate ? 'Change due date' : 'Set due date'"
+                      @click.stop="onDateClick($event, node.id)"
+                    >
+                      <Calendar class="w-3 h-3" />
+                    </button>
+                    <button
+                      v-if="settings.showBoardTags"
+                      type="button"
+                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
+                      :title="node.tags?.length ? 'Edit tags' : 'Add tag'"
+                      :aria-label="node.tags?.length ? 'Edit tags' : 'Add tag'"
+                      @click.stop="onTagsClick($event, node.id)"
+                    >
+                      <Tag class="w-3 h-3" />
+                    </button>
+                  </div>
                   <div class="relative">
                     <!-- eslint-disable vue/no-v-html -->
                     <div
@@ -375,67 +407,6 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                         <TagPicker :node-id="node.id" :tags="node.tags ?? []" />
                       </div>
                     </Teleport>
-                  </div>
-
-                  <!-- Hover actions for adding tag/date -->
-                  <div
-                    v-if="
-                      !node.dueDate &&
-                      editingDateCardId !== node.id &&
-                      !node.tags?.length &&
-                      editingTagsCardId !== node.id
-                    "
-                    class="flex gap-1 mt-1.5 opacity-0 group-hover/card:opacity-100 transition-opacity touch-show"
-                  >
-                    <button
-                      type="button"
-                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
-                      title="Set due date"
-                      @click.stop="onDateClick($event, node.id)"
-                    >
-                      <Calendar class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      v-if="settings.showBoardTags"
-                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
-                      title="Add tag"
-                      @click.stop="onTagsClick($event, node.id)"
-                    >
-                      <Tag class="w-3 h-3" />
-                    </button>
-                  </div>
-
-                  <!-- Show add icons when only one of tag/date exists -->
-                  <div
-                    v-else-if="
-                      (node.dueDate && !node.tags?.length && settings.showBoardTags) ||
-                      (!node.dueDate && node.tags?.length)
-                    "
-                    class="flex gap-1 mt-1 opacity-0 group-hover/card:opacity-100 transition-opacity touch-show"
-                  >
-                    <button
-                      type="button"
-                      v-if="!node.dueDate && editingDateCardId !== node.id"
-                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
-                      title="Set due date"
-                      @click.stop="onDateClick($event, node.id)"
-                    >
-                      <Calendar class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      v-if="
-                        settings.showBoardTags &&
-                        !node.tags?.length &&
-                        editingTagsCardId !== node.id
-                      "
-                      class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
-                      title="Add tag"
-                      @click.stop="onTagsClick($event, node.id)"
-                    >
-                      <Tag class="w-3 h-3" />
-                    </button>
                   </div>
                 </div>
               </div>

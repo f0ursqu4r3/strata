@@ -119,3 +119,55 @@ describe('Kanban board selection scroll', () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })
+
+describe('Kanban board card actions overlay', () => {
+  function mountBoard(nodes: Node[]) {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const pinia = createPinia()
+    const store = useDocStore(pinia)
+    store.rootId = 'root'
+    store.nodes = new Map([makeNode('root', null), ...nodes].map((n) => [n.id, n]))
+    return { store, board: mount(KanbanBoard, { global: { plugins: [pinia] } }) }
+  }
+
+  function actions(board: ReturnType<typeof mountBoard>['board'], id: string) {
+    return board.get(`[data-card-id="${id}"] [data-card-actions]`)
+  }
+
+  it('puts the date and tag buttons in one overlay on every card', () => {
+    const { board } = mountBoard([
+      makeNode('plain', 'root'),
+      makeNode('tagged', 'root', { tags: ['x'], dueDate: Date.now() + 86_400_000 * 30 }),
+    ])
+
+    for (const id of ['plain', 'tagged']) {
+      const overlay = actions(board, id)
+      expect(overlay.findAll('button')).toHaveLength(2)
+    }
+    expect(actions(board, 'plain').find('button[title="Set due date"]').exists()).toBe(true)
+    expect(actions(board, 'plain').find('button[title="Add tag"]').exists()).toBe(true)
+    expect(actions(board, 'tagged').find('button[title="Change due date"]').exists()).toBe(true)
+    expect(actions(board, 'tagged').find('button[title="Edit tags"]').exists()).toBe(true)
+  })
+
+  it('leaves no action row inside the card body', () => {
+    const { board } = mountBoard([makeNode('plain', 'root')])
+
+    const card = board.get('[data-card-id="plain"]')
+    const outside = card.findAll('button').filter((b) => !b.element.closest('[data-card-actions]'))
+    expect(outside).toHaveLength(0)
+  })
+
+  it('hides the tag button when board tags are off', async () => {
+    const { board } = mountBoard([makeNode('plain', 'root')])
+    const { useSettingsStore } = await import('@/stores/settings')
+    useSettingsStore().setShowBoardTags(false)
+    await nextTick()
+
+    expect(actions(board, 'plain').findAll('button')).toHaveLength(1)
+  })
+})
