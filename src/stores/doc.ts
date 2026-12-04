@@ -56,6 +56,8 @@ export const useDocStore = defineStore('doc', () => {
   const rootId = ref<string>('')
   const zoomId = ref<string | null>(null)
   const hiddenBodyIds = ref(new Set<string>())
+  /** Board columns (by status ID) that show as narrow strips. */
+  const collapsedColumnIds = ref(new Set<string>())
   const editing = shallowReactive({
     id: null as string | null,
     trigger: null as 'keyboard' | 'click' | 'dblclick' | null,
@@ -485,8 +487,6 @@ export const useDocStore = defineStore('doc', () => {
     }
   }
 
-  async function runAgentCommand(command: AgentCommand) {
-    const document = sync.getFilePath()
   const closedDocuments = createClosedDocuments({
     files: {
       async list() {
@@ -514,6 +514,8 @@ export const useDocStore = defineStore('doc', () => {
     allowWrites: () => useSettingsStore().allowAgentWrites,
   })
 
+  async function runAgentCommand(command: AgentCommand) {
+    const document = sync.getFilePath()
     const targetId = documentId.value
     const loaded =
       ready.value &&
@@ -580,7 +582,17 @@ export const useDocStore = defineStore('doc', () => {
       collapsedIds,
       zoomId.value,
       pruneHidden(nodes.value, hiddenBodyIds.value),
+      statusConfig.value
+        .map((status) => status.id)
+        .filter((id) => collapsedColumnIds.value.has(id)),
     )
+  }
+
+  function toggleColumnCollapsed(statusId: string) {
+    const next = new Set(collapsedColumnIds.value)
+    if (!next.delete(statusId)) next.add(statusId)
+    collapsedColumnIds.value = next
+    persistViewState()
   }
 
   function isBodyHidden(id: string): boolean {
@@ -867,6 +879,7 @@ export const useDocStore = defineStore('doc', () => {
     redoStack.length = 0
     zoomId.value = null
     hiddenBodyIds.value = new Set()
+    collapsedColumnIds.value = new Set()
     filters.search = ''
     filters.tag = null
     filters.dueDate = 'all'
@@ -953,6 +966,7 @@ export const useDocStore = defineStore('doc', () => {
       const viewState = loadViewState(currentDocId.value)
       if (viewState) {
         hiddenBodyIds.value = new Set(viewState.hiddenBodies)
+        collapsedColumnIds.value = new Set(viewState.collapsedColumns)
         for (const id of viewState.collapsed) {
           const node = nodes.value.get(id)
           if (node) node.collapsed = true
@@ -1156,6 +1170,7 @@ export const useDocStore = defineStore('doc', () => {
       const viewState = loadViewState(currentDocId.value)
       if (viewState) {
         hiddenBodyIds.value = new Set(viewState.hiddenBodies)
+        collapsedColumnIds.value = new Set(viewState.collapsedColumns)
         for (const id of viewState.collapsed) {
           const node = nodeMap.get(id)
           if (node) node.collapsed = true
@@ -1384,6 +1399,8 @@ export const useDocStore = defineStore('doc', () => {
     toggleCollapsed,
     expandNodes,
     hiddenBodyIds,
+    collapsedColumnIds,
+    toggleColumnCollapsed,
     isBodyHidden,
     toggleBody,
     toggleAllBodies,

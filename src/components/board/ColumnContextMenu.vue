@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Plus, Settings2 } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ChevronsLeft, ChevronsRight, Plus, Settings2 } from 'lucide-vue-next'
 import { useDocStore } from '@/stores/doc'
 import { rankAfter, initialRank } from '@/lib/rank'
 import { UiMenuItem, UiMenuDivider } from '@/components/ui'
@@ -30,6 +31,13 @@ function onAddCard() {
   emit('close')
 }
 
+const isCollapsed = computed(() => store.collapsedColumnIds.has(props.statusId))
+
+function onToggleCollapsed() {
+  store.toggleColumnCollapsed(props.statusId)
+  emit('close')
+}
+
 function onManageStatuses() {
   emit('openStatusEditor')
   emit('close')
@@ -45,6 +53,9 @@ function onManageStatuses() {
     @close="emit('close')"
   >
     <UiMenuItem :icon="Plus" @click="onAddCard"> Add card </UiMenuItem>
+    <UiMenuItem :icon="isCollapsed ? ChevronsRight : ChevronsLeft" @click="onToggleCollapsed">
+      {{ isCollapsed ? 'Expand column' : 'Collapse column' }}
+    </UiMenuItem>
     <UiMenuDivider />
     <UiMenuItem :icon="Settings2" @click="onManageStatuses"> Manage statuses </UiMenuItem>
   </BaseContextMenu>

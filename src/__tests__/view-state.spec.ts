@@ -13,7 +13,12 @@ describe('view-state', () => {
   it('saves and loads collapsed set and zoomId', () => {
     saveViewState('doc-1', ['n-0', 'n-1-2'], 'n-3')
     const state = loadViewState('doc-1')
-    expect(state).toEqual({ collapsed: ['n-0', 'n-1-2'], zoomId: 'n-3', hiddenBodies: [] })
+    expect(state).toEqual({
+      collapsed: ['n-0', 'n-1-2'],
+      zoomId: 'n-3',
+      hiddenBodies: [],
+      collapsedColumns: [],
+    })
   })
 
   it('saves and loads hidden bodies', () => {
@@ -26,7 +31,17 @@ describe('view-state', () => {
       'strata-view-state',
       JSON.stringify({ docs: { 'doc-1': { collapsed: ['n-0'], zoomId: null, ts: 1 } } }),
     )
-    expect(loadViewState('doc-1')).toEqual({ collapsed: ['n-0'], zoomId: null, hiddenBodies: [] })
+    expect(loadViewState('doc-1')).toEqual({
+      collapsed: ['n-0'],
+      zoomId: null,
+      hiddenBodies: [],
+      collapsedColumns: [],
+    })
+  })
+
+  it('saves and loads collapsed board columns', () => {
+    saveViewState('doc-1', [], null, [], ['done', 'blocked'])
+    expect(loadViewState('doc-1')!.collapsedColumns).toEqual(['done', 'blocked'])
   })
 
   it('saves null zoomId', () => {

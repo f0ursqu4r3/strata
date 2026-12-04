@@ -5,10 +5,19 @@ interface DocViewState {
   collapsed: string[]
   zoomId: string | null
   hiddenBodies: string[]
+  /** Status IDs of board columns shown as narrow strips. */
+  collapsedColumns: string[]
 }
 
 interface StoredState {
-  docs: Record<string, Omit<DocViewState, 'hiddenBodies'> & { hiddenBodies?: string[]; ts: number }>
+  docs: Record<
+    string,
+    Omit<DocViewState, 'hiddenBodies' | 'collapsedColumns'> & {
+      hiddenBodies?: string[]
+      collapsedColumns?: string[]
+      ts: number
+    }
+  >
 }
 
 function load(): StoredState {
@@ -38,9 +47,10 @@ export function saveViewState(
   collapsed: string[],
   zoomId: string | null,
   hiddenBodies: string[] = [],
+  collapsedColumns: string[] = [],
 ): void {
   const state = load()
-  state.docs[docId] = { collapsed, zoomId, hiddenBodies, ts: Date.now() }
+  state.docs[docId] = { collapsed, zoomId, hiddenBodies, collapsedColumns, ts: Date.now() }
   persist(state)
 }
 
@@ -52,6 +62,7 @@ export function loadViewState(docId: string): DocViewState | null {
     collapsed: entry.collapsed,
     zoomId: entry.zoomId,
     hiddenBodies: entry.hiddenBodies ?? [],
+    collapsedColumns: entry.collapsedColumns ?? [],
   }
 }
 

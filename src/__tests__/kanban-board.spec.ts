@@ -276,3 +276,65 @@ describe('Kanban board tag picker position', () => {
     board.unmount()
   })
 })
+
+describe('Kanban board column collapse', () => {
+  function mountBoard() {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    Element.prototype.scrollIntoView = vi.fn()
+    const pinia = createPinia()
+    const store = useDocStore(pinia)
+    store.rootId = 'root'
+    store.nodes = new Map(
+      [
+        makeNode('root', null),
+        makeNode('a', 'root'),
+        makeNode('b', 'root', { status: 'done' }),
+        makeNode('c', 'root', { status: 'done' }),
+      ].map((n) => [n.id, n]),
+    )
+    const board = mount(KanbanBoard, { global: { plugins: [pinia] } })
+    return { store, board }
+  }
+
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  it('collapses a column into a strip that keeps its drop target and count', async () => {
+    const { store, board } = mountBoard()
+    await board.get('button[aria-label="Collapse Done column"]').trigger('click')
+
+    const column = board.get('[data-status-id="done"]')
+    expect(column.find('[data-card-id]').exists()).toBe(false)
+    const strip = column.get('button[aria-label^="Expand Done column"]')
+    expect(strip.attributes('aria-label')).toBe('Expand Done column, 2 cards')
+    expect(strip.attributes('aria-expanded')).toBe('false')
+    expect(store.collapsedColumnIds.has('done')).toBe(true)
+    // Other columns are unaffected.
+    expect(board.find('[data-status-id="todo"] [data-card-id="a"]').exists()).toBe(true)
+  })
+
+  it('expands a collapsed column when its strip is clicked', async () => {
+    const { store, board } = mountBoard()
+    store.toggleColumnCollapsed('done')
+    await nextTick()
+    await board.get('button[aria-label^="Expand Done column"]').trigger('click')
+    expect(store.collapsedColumnIds.has('done')).toBe(false)
+    expect(board.find('[data-status-id="done"] [data-card-id="b"]').exists()).toBe(true)
+  })
+
+  it('opens a collapsed column when one of its cards is selected', async () => {
+    const { store, board } = mountBoard()
+    store.toggleColumnCollapsed('done')
+    await nextTick()
+    store.selectNode('b')
+    await nextTick()
+    await nextTick()
+    expect(store.collapsedColumnIds.has('done')).toBe(false)
+    expect(board.find('[data-card-id="b"]').exists()).toBe(true)
+  })
+})

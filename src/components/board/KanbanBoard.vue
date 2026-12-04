@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { Settings2, Calendar, Tag } from 'lucide-vue-next'
+import { Settings2, Calendar, Tag, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
 import { useDocStore } from '@/stores/doc'
 import { useSettingsStore } from '@/stores/settings'
 import { renderInlineMarkdown } from '@/lib/inline-markdown'
@@ -53,6 +53,9 @@ watch(
   () => store.selection.current,
   async (id) => {
     if (!id) return
+    // A selected card must be visible, so open its column first.
+    const status = store.nodes.get(id)?.status
+    if (status && store.collapsedColumnIds.has(status)) store.toggleColumnCollapsed(status)
     await nextTick()
     for (const card of boardRef.value?.querySelectorAll<HTMLElement>('[data-card-id]') ?? []) {
       if (card.dataset.cardId === id) {
@@ -199,17 +202,47 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
           :data-status-id="col.def.id"
           role="region"
           :aria-label="col.def.label + ' column'"
-          class="flex-1 min-w-0 sm:min-w-50 max-w-full sm:max-w-80 bg-(--bg-tertiary) rounded-lg flex flex-col border-2 transition-colors"
-          :class="
+          class="bg-(--bg-tertiary) rounded-lg flex flex-col border-2 transition-colors"
+          :class="[
+            store.collapsedColumnIds.has(col.def.id)
+              ? 'sm:w-11 sm:flex-none'
+              : 'flex-1 min-w-0 sm:min-w-50 max-w-full sm:max-w-80',
             dragOverColumn === col.def.id &&
             dragOverColumn !== store.nodes.get(dragNodeId ?? '')?.status
               ? 'border-(--highlight-drag-border) bg-(--highlight-drag-bg)'
-              : 'border-transparent'
-          "
+              : 'border-transparent',
+          ]"
           @contextmenu="onColumnContextMenu($event, col.def.id)"
         >
+          <!-- Collapsed column: a strip. Click to expand. Cards can still be dropped on it. -->
+          <button
+            v-if="store.collapsedColumnIds.has(col.def.id)"
+            type="button"
+            class="flex flex-1 items-center gap-2 px-3 py-2.5 sm:flex-col sm:gap-3 sm:px-0 sm:py-3 cursor-pointer rounded-md text-[13px] font-semibold text-(--text-tertiary) hover:bg-(--bg-hover)"
+            :aria-label="`Expand ${col.def.label} column, ${col.nodes.length} cards`"
+            aria-expanded="false"
+            :title="`Expand ${col.def.label}`"
+            @click="store.toggleColumnCollapsed(col.def.id)"
+          >
+            <ChevronsRight class="w-3.5 h-3.5 shrink-0 text-(--text-faint) max-sm:rotate-90" />
+            <span
+              class="w-2.5 h-2.5 rounded-full shrink-0"
+              :style="{ backgroundColor: col.def.color }"
+            />
+            <span
+              class="min-h-0 truncate sm:[writing-mode:vertical-rl] sm:max-h-full sm:flex-1 sm:text-start"
+            >
+              {{ col.def.label }}
+            </span>
+            <span
+              class="ml-auto sm:ml-0 bg-(--bg-active) rounded-full px-2 py-px text-[11px] font-medium tabular-nums text-(--text-muted)"
+            >
+              {{ col.nodes.length }}
+            </span>
+          </button>
           <!-- Column header -->
           <div
+            v-else
             class="flex items-center gap-2 px-3 pt-3 pb-0 text-[13px] font-semibold text-(--text-tertiary)"
           >
             <span
@@ -222,10 +255,23 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
             >
               {{ col.nodes.length }}
             </span>
+            <button
+              type="button"
+              class="p-0.5 -mr-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer"
+              :aria-label="`Collapse ${col.def.label} column`"
+              aria-expanded="true"
+              :title="`Collapse ${col.def.label}`"
+              @click="store.toggleColumnCollapsed(col.def.id)"
+            >
+              <ChevronsLeft class="w-3.5 h-3.5 max-sm:rotate-90" />
+            </button>
           </div>
 
           <!-- Cards -->
-          <div class="flex-1 overflow-y-auto px-2 pt-2.5 pb-2 flex flex-col gap-1.5">
+          <div
+            v-if="!store.collapsedColumnIds.has(col.def.id)"
+            class="flex-1 overflow-y-auto px-2 pt-2.5 pb-2 flex flex-col gap-1.5"
+          >
             <TransitionGroup name="kanban-card" tag="div" class="flex flex-col gap-1.5">
               <div
                 v-for="(node, nodeIdx) in col.nodes"
