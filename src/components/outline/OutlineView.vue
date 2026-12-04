@@ -8,6 +8,8 @@ import { matchesCombo, type ShortcutAction } from '@/lib/shortcuts'
 import { rankAfter, initialRank } from '@/lib/rank'
 import { hasBody } from '@/lib/body-visibility'
 import { resolveRevealTarget } from '@/lib/outline-reveal'
+import { overscrollPadding } from '@/lib/row-offsets'
+import { ROW_HEIGHT } from '@/lib/constants'
 import { useVirtualScroll } from '@/composables/outline/useVirtualScroll'
 import { useVimMode } from '@/composables/outline/useVimMode'
 import { useDragReorder } from '@/composables/outline/useDragReorder'
@@ -71,8 +73,18 @@ async function ensureDocument(): Promise<boolean> {
 // ── Composables ──
 const visibleRows = computed(() => store.visibleRows)
 
-const { useVirtual, virtualRows, topSpacer, bottomSpacer, onScroll, scrollToIndex, vMeasure } =
-  useVirtualScroll(visibleRows, containerRef)
+const {
+  useVirtual,
+  virtualRows,
+  topSpacer,
+  bottomSpacer,
+  containerHeight,
+  onScroll,
+  scrollToIndex,
+  vMeasure,
+} = useVirtualScroll(visibleRows, containerRef)
+
+const overscroll = computed(() => overscrollPadding(containerHeight.value, ROW_HEIGHT))
 
 const { dragNodeId, isDragging, dragSubtreeIds, shiftedRowIndices, onRowPointerDown } =
   useDragReorder(containerRef, dropTargetIdx, dropAsChildId)
@@ -394,6 +406,13 @@ watch(
         No items. Press Enter or double-click to create one.
       </div>
     </div>
+
+    <!-- Over-scroll: lets the last rows scroll up past the end of the list -->
+    <div
+      v-if="store.visibleRows.length > 0"
+      aria-hidden="true"
+      :style="{ height: overscroll + 'px' }"
+    />
 
     <!-- Context menu -->
     <ContextMenu

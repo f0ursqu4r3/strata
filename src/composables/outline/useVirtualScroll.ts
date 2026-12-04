@@ -159,5 +159,14 @@ export function useVirtualScroll<T extends { node: { id: string }; depth: number
     if (scrollFrame) cancelAnimationFrame(scrollFrame)
   })
 
-  return { useVirtual, virtualRows, topSpacer, bottomSpacer, onScroll, scrollToIndex, vMeasure }
+  return {
+    useVirtual,
+    virtualRows,
+    topSpacer,
+    bottomSpacer,
+    containerHeight,
+    onScroll,
+    scrollToIndex,
+    vMeasure,
+  }
 }

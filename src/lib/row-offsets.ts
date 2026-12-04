@@ -27,3 +27,11 @@ export function findRowAt(offsets: Float64Array, y: number): number {
   }
   return lo
 }
+
+/**
+ * Extra space after the last row so it can scroll up to the top of the view,
+ * leaving one row visible. Zero when the container is not taller than a row.
+ */
+export function overscrollPadding(containerHeight: number, rowHeight: number): number {
+  return Math.max(0, containerHeight - rowHeight)
+}
