@@ -224,18 +224,24 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
             :title="`Expand ${col.def.label}`"
             @click="store.toggleColumnCollapsed(col.def.id)"
           >
-            <ChevronsRight class="w-3.5 h-3.5 shrink-0 text-(--text-faint) max-sm:rotate-90" />
+            <!-- In the strip the count sits at the top, under the chevron, so it stays in view. -->
+            <ChevronsRight
+              class="w-3.5 h-3.5 shrink-0 text-(--text-faint) max-sm:rotate-90 sm:order-1"
+            />
             <span
-              class="w-2.5 h-2.5 rounded-full shrink-0"
+              data-strip-dot
+              class="w-2.5 h-2.5 rounded-full shrink-0 sm:order-3"
               :style="{ backgroundColor: col.def.color }"
             />
             <span
-              class="min-h-0 truncate sm:[writing-mode:vertical-rl] sm:max-h-full sm:flex-1 sm:text-start"
+              data-strip-label
+              class="min-h-0 truncate sm:order-4 sm:[writing-mode:vertical-rl] sm:max-h-full sm:text-start"
             >
               {{ col.def.label }}
             </span>
             <span
-              class="ml-auto sm:ml-0 bg-(--bg-active) rounded-full px-2 py-px text-[11px] font-medium tabular-nums text-(--text-muted)"
+              data-strip-count
+              class="ml-auto sm:ml-0 sm:order-2 bg-(--bg-active) rounded-full px-2 py-px text-[11px] font-medium tabular-nums text-(--text-muted)"
             >
               {{ col.nodes.length }}
             </span>

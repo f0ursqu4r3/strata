@@ -318,6 +318,25 @@ describe('Kanban board column collapse', () => {
     expect(board.find('[data-status-id="todo"] [data-card-id="a"]').exists()).toBe(true)
   })
 
+  it('puts the count at the top of the strip, above the dot and label', async () => {
+    const { store, board } = mountBoard()
+    store.toggleColumnCollapsed('done')
+    await nextTick()
+    const order = (selector: string) =>
+      Number(
+        board
+          .get(`[data-status-id="done"] ${selector}`)
+          .classes()
+          .find((name) => name.startsWith('sm:order-'))
+          ?.slice('sm:order-'.length),
+      )
+    expect(order('[data-strip-count]')).toBeLessThan(order('[data-strip-dot]'))
+    expect(order('[data-strip-dot]')).toBeLessThan(order('[data-strip-label]'))
+    // The label must not grow, or it pushes the count down the whole column.
+    expect(board.get('[data-strip-label]').classes()).not.toContain('sm:flex-1')
+    expect(board.get('[data-strip-count]').text()).toBe('2')
+  })
+
   it('expands a collapsed column when its strip is clicked', async () => {
     const { store, board } = mountBoard()
     store.toggleColumnCollapsed('done')
