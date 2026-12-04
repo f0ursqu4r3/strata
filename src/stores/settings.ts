@@ -24,6 +24,11 @@ const LEGACY_THEME_MAP: Record<string, string> = {
 }
 
 export type OpenMode = 'folder' | 'single-file'
+export type OutlineRevealMode = 'nearest-parent' | 'expand'
+
+function parseRevealMode(v: unknown): OutlineRevealMode {
+  return v === 'expand' ? 'expand' : 'nearest-parent'
+}
 
 interface PersistedSettings {
   theme: string
@@ -38,6 +43,7 @@ interface PersistedSettings {
   openMode?: OpenMode
   singleFilePath?: string
   allowAgentWrites?: boolean
+  outlineRevealMode?: string
 }
 
 function loadSettings(): {
@@ -52,6 +58,7 @@ function loadSettings(): {
   openMode: OpenMode
   singleFilePath: string
   allowAgentWrites: boolean
+  outlineRevealMode: OutlineRevealMode
 } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -84,6 +91,7 @@ function loadSettings(): {
         openMode: parsed.openMode ?? 'folder',
         singleFilePath: parsed.singleFilePath ?? '',
         allowAgentWrites: parsed.allowAgentWrites ?? true,
+        outlineRevealMode: parseRevealMode(parsed.outlineRevealMode),
       }
     }
   } catch {
@@ -104,6 +112,7 @@ function loadSettings(): {
     openMode: 'folder' as OpenMode,
     singleFilePath: '',
     allowAgentWrites: true,
+    outlineRevealMode: 'nearest-parent' as OutlineRevealMode,
   }
 }
 
@@ -120,6 +129,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const openMode = ref<OpenMode>(saved.openMode)
   const singleFilePath = ref(saved.singleFilePath)
   const allowAgentWrites = ref(saved.allowAgentWrites)
+  const outlineRevealMode = ref<OutlineRevealMode>(saved.outlineRevealMode)
 
   const resolvedShortcuts = computed<ShortcutDef[]>(() => {
     return DEFAULT_SHORTCUTS.map((def) => {
@@ -146,6 +156,7 @@ export const useSettingsStore = defineStore('settings', () => {
         openMode: openMode.value,
         singleFilePath: singleFilePath.value,
         allowAgentWrites: allowAgentWrites.value,
+        outlineRevealMode: outlineRevealMode.value,
       }),
     )
   }
@@ -185,6 +196,11 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setShowBoardTags(v: boolean) {
     showBoardTags.value = v
+    persist()
+  }
+
+  function setOutlineRevealMode(v: OutlineRevealMode) {
+    outlineRevealMode.value = v
     persist()
   }
 
@@ -266,6 +282,7 @@ export const useSettingsStore = defineStore('settings', () => {
       openMode,
       singleFilePath,
       allowAgentWrites,
+      outlineRevealMode,
     ],
     persist,
   )
@@ -290,6 +307,8 @@ export const useSettingsStore = defineStore('settings', () => {
     openMode,
     singleFilePath,
     allowAgentWrites,
+    outlineRevealMode,
+    setOutlineRevealMode,
     updateShortcut,
     resetShortcut,
     resetAllShortcuts,
