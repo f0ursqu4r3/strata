@@ -91,7 +91,8 @@ export function useBoardEditing(isDragging: Ref<boolean>, editingCardId: Ref<str
     e.stopPropagation()
     editingTagsCardId.value = nodeId
     const card = (e.currentTarget as HTMLElement).closest('[data-card-id]') as HTMLElement | null
-    if (card) tagPickerPos.update(card)
+    // The card re-renders when the picker replaces its tag chips, so measure after that
+    if (card) nextTick(() => tagPickerPos.update(card))
   }
 
   function onDateClick(e: MouseEvent, nodeId: string) {

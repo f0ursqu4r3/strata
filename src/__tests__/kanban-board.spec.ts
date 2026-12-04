@@ -1,12 +1,14 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import KanbanBoard from '@/components/board/KanbanBoard.vue'
 import { useDocStore } from '@/stores/doc'
+import { POPOVER_OFFSET } from '@/lib/constants'
 import type { Node } from '@/types'
 
 enableAutoUnmount(afterEach)
+beforeEach(() => localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
 
 function makeNode(id: string, parentId: string | null, overrides: Partial<Node> = {}): Node {
@@ -234,5 +236,43 @@ describe('Kanban board card titles', () => {
     store.flushTextDebounce()
 
     expect(store.nodes.get('a')!.text).toBe('New title\nbody line')
+  })
+})
+
+describe('Kanban board tag picker position', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('sits just below the card as it is after the picker opens, not as it was on click', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const pinia = createPinia()
+    const store = useDocStore(pinia)
+    store.rootId = 'root'
+    store.nodes = new Map(
+      [makeNode('root', null), makeNode('a', 'root', { tags: ['question'] })].map((n) => [n.id, n]),
+    )
+    const board = mount(KanbanBoard, { global: { plugins: [pinia] }, attachTo: document.body })
+    const card = board.get('[data-card-id="a"]').element
+    // The card shrinks once the tag chips give way to the picker
+    card.getBoundingClientRect = () => {
+      const open = document.querySelector('[data-tag-picker]') !== null
+      return { top: 200, bottom: open ? 340 : 400, left: 100, right: 400, width: 300 } as DOMRect
+    }
+
+    await board
+      .get('[data-card-id="a"] [data-card-actions] button[title="Edit tags"]')
+      .trigger('click')
+    await nextTick()
+    await nextTick()
+
+    const picker = document.querySelector<HTMLElement>('[data-tag-picker]')!
+    expect(picker.style.top).toBe(`${340 + POPOVER_OFFSET}px`)
+    expect(picker.style.left).toBe('100px')
+    board.unmount()
   })
 })
