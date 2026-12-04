@@ -525,6 +525,19 @@ export const useDocStore = defineStore('doc', () => {
     persistViewState()
   }
 
+  /**
+   * Expand collapsed nodes so a selection becomes visible. This is navigation,
+   * so it records no undo step and leaves the redo history alone.
+   */
+  function expandNodes(ids: string[]) {
+    const ops = ids
+      .filter((id) => nodes.value.get(id)?.collapsed)
+      .map((id) => makeOp('toggleCollapsed', { type: 'toggleCollapsed', id }))
+    if (ops.length === 0) return
+    dispatchBatch(ops, false)
+    persistViewState()
+  }
+
   /** Save collapsed nodes, zoom and hidden bodies for the current document. */
   function persistViewState() {
     if (!currentDocId.value) return
@@ -1339,6 +1352,7 @@ export const useDocStore = defineStore('doc', () => {
     isLoadedDocument,
     renameDocumentFile,
     toggleCollapsed,
+    expandNodes,
     hiddenBodyIds,
     isBodyHidden,
     toggleBody,

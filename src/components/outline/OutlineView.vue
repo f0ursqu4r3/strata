@@ -309,11 +309,14 @@ function scrollSelectedIntoView() {
       await scrollRowIntoView(id)
       return
     }
+    // A search, tag or due filter hides the item; collapsing is not the cause
+    const f = store.filters
+    if (f.search.trim() || f.tag || f.dueDate !== 'all') return
     // Hidden under collapsed ancestors: follow the user's reveal setting
     const target = resolveRevealTarget(store.nodes, id, store.effectiveZoomId)
     if (!target || target.collapsedAncestors.length === 0) return
     if (settings.outlineRevealMode === 'expand') {
-      for (const ancestorId of target.collapsedAncestors) store.toggleCollapsed(ancestorId)
+      store.expandNodes(target.collapsedAncestors)
       await nextTick()
       await scrollRowIntoView(id)
     } else {

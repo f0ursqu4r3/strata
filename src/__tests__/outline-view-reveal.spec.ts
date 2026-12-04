@@ -136,4 +136,32 @@ describe('OutlineView reveal of a hidden selection', () => {
     expect(store.nodes.get('p')!.collapsed).toBe(true)
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
+
+  it('does not expand or scroll when a filter hides the item', async () => {
+    const { store, settings, scrollIntoView } = await setup()
+    settings.setOutlineRevealMode('expand')
+    store.filters.search = 'other'
+    await settle()
+    scrollIntoView.mockClear()
+
+    store.selectNode('c')
+    await settle()
+
+    expect(store.nodes.get('p')!.collapsed).toBe(true)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('does not clear the redo history when expand mode reveals the item', async () => {
+    const { store, settings } = await setup()
+    settings.setOutlineRevealMode('expand')
+    store.setStatus('other', 'done')
+    store.undo()
+    expect(store.nodes.get('other')!.status).toBe('todo')
+
+    store.selectNode('c')
+    await settle()
+    store.redo()
+
+    expect(store.nodes.get('other')!.status).toBe('done')
+  })
 })
