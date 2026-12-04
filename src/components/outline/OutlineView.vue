@@ -7,6 +7,7 @@ import { isFileSystemMode } from '@/lib/platform'
 import { matchesCombo, type ShortcutAction } from '@/lib/shortcuts'
 import { rankAfter, initialRank } from '@/lib/rank'
 import { hasBody } from '@/lib/body-visibility'
+import { resolveRevealTarget } from '@/lib/outline-reveal'
 import { useVirtualScroll } from '@/composables/outline/useVirtualScroll'
 import { useVimMode } from '@/composables/outline/useVimMode'
 import { useDragReorder } from '@/composables/outline/useDragReorder'
@@ -274,17 +275,38 @@ async function onContainerDblClick(e: MouseEvent) {
   store.startEditing(newId, 'dblclick')
 }
 
+/** Scroll the row for `id` into view. Does nothing when the row is not in the outline. */
+async function scrollRowIntoView(id: string) {
+  const idx = store.visibleRows.findIndex((r) => r.node.id === id)
+  if (idx < 0) return
+  const rowEl = () => containerRef.value?.querySelector(`[data-row-idx="${idx}"]`)
+  // Row not rendered (virtualized away): scroll by offset first, then align exactly
+  if (!rowEl() && useVirtual.value) {
+    scrollToIndex(idx)
+    await nextTick()
+  }
+  rowEl()?.scrollIntoView({ block: 'nearest' })
+}
+
 function scrollSelectedIntoView() {
   nextTick(async () => {
-    const idx = store.visibleRows.findIndex((r) => r.node.id === store.selection.current)
-    if (idx < 0) return
-    const rowEl = () => containerRef.value?.querySelector(`[data-row-idx="${idx}"]`)
-    // Row not rendered (virtualized away): scroll by offset first, then align exactly
-    if (!rowEl() && useVirtual.value) {
-      scrollToIndex(idx)
-      await nextTick()
+    const id = store.selection.current
+    if (!id) return
+    // Rows already shown (including under an active filter) need no reveal
+    if (store.visibleRows.some((r) => r.node.id === id)) {
+      await scrollRowIntoView(id)
+      return
     }
-    rowEl()?.scrollIntoView({ block: 'nearest' })
+    // Hidden under collapsed ancestors: follow the user's reveal setting
+    const target = resolveRevealTarget(store.nodes, id, store.effectiveZoomId)
+    if (!target || target.collapsedAncestors.length === 0) return
+    if (settings.outlineRevealMode === 'expand') {
+      for (const ancestorId of target.collapsedAncestors) store.toggleCollapsed(ancestorId)
+      await nextTick()
+      await scrollRowIntoView(id)
+    } else {
+      await scrollRowIntoView(target.visibleId)
+    }
   })
 }
 
