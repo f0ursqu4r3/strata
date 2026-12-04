@@ -4,6 +4,7 @@ import {
   comboToString,
   stringToCombo,
   findConflicts,
+  DEFAULT_SHORTCUTS,
   type KeyCombo,
   type ShortcutDef,
 } from '@/lib/shortcuts'
@@ -200,5 +201,20 @@ describe('findConflicts', () => {
   it('outline and editing contexts do not conflict with each other', () => {
     const conflicts = findConflicts(shortcuts, { key: 'Escape' }, 'outline', 'toggleCollapse')
     expect(conflicts).toHaveLength(0)
+  })
+})
+
+describe('body toggle shortcuts', () => {
+  it('defines each body toggle action once', () => {
+    for (const action of ['toggleBody', 'toggleAllBodies'] as const) {
+      expect(DEFAULT_SHORTCUTS.filter((d) => d.action === action)).toHaveLength(1)
+    }
+  })
+
+  it('does not conflict with any other default shortcut', () => {
+    for (const action of ['toggleBody', 'toggleAllBodies'] as const) {
+      const def = DEFAULT_SHORTCUTS.find((d) => d.action === action)!
+      expect(findConflicts(DEFAULT_SHORTCUTS, def.combo, def.context, action)).toEqual([])
+    }
   })
 })

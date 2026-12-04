@@ -2,6 +2,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useDocStore } from '@/stores/doc'
 import { useSettingsStore } from '@/stores/settings'
 import { comboToString, type ShortcutDef } from '@/lib/shortcuts'
+import { hasBody } from '@/lib/body-visibility'
 
 interface CommandItem {
   id: string
@@ -129,11 +130,28 @@ export function useCommandPalette(emit: {
           store.redo()
         },
       },
+      {
+        id: 'toggle-all-bodies',
+        label: 'Hide/Show All Bodies',
+        category: 'View',
+        shortcut: shortcutMap.get('toggleAllBodies'),
+        execute: () => store.toggleAllBodies(),
+      },
     )
 
     // Node operations (only when a node is selected)
     if (store.selection.current) {
       items.push(
+        {
+          id: 'toggle-body',
+          label: 'Toggle Body',
+          category: 'Node',
+          shortcut: shortcutMap.get('toggleBody'),
+          execute: () => {
+            const node = store.nodes.get(store.selection.current)
+            if (node && hasBody(node.text)) store.toggleBody(node.id)
+          },
+        },
         {
           id: 'zoom-in',
           label: 'Zoom Into Node',

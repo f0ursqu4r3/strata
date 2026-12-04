@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { isFileSystemMode } from '@/lib/platform'
 import { matchesCombo, type ShortcutAction } from '@/lib/shortcuts'
 import { rankAfter, initialRank } from '@/lib/rank'
+import { hasBody } from '@/lib/body-visibility'
 import { useVirtualScroll } from '@/composables/outline/useVirtualScroll'
 import { useVimMode } from '@/composables/outline/useVimMode'
 import { useDragReorder } from '@/composables/outline/useDragReorder'
@@ -221,6 +222,19 @@ async function onKeydown(e: KeyboardEvent) {
           e.preventDefault()
         }
       }
+      break
+    case 'toggleBody':
+      if (store.selection.current) {
+        const node = store.nodes.get(store.selection.current)
+        if (node && hasBody(node.text)) {
+          store.toggleBody(node.id)
+          e.preventDefault()
+        }
+      }
+      break
+    case 'toggleAllBodies':
+      store.toggleAllBodies()
+      e.preventDefault()
       break
     case 'zoomIn':
       if (store.selection.current) {

@@ -4,6 +4,8 @@ export type ShortcutAction =
   | 'startEditing'
   | 'stopEditing'
   | 'toggleCollapse'
+  | 'toggleBody'
+  | 'toggleAllBodies'
   | 'indent'
   | 'outdent'
   | 'delete'
@@ -99,6 +101,20 @@ export const DEFAULT_SHORTCUTS: ShortcutDef[] = [
     action: 'toggleCollapse',
     combo: { key: ' ' },
     label: 'Toggle collapse',
+    category: 'Navigation',
+    context: 'outline',
+  },
+  {
+    action: 'toggleBody',
+    combo: { key: 'b', ctrl: true },
+    label: 'Toggle body',
+    category: 'Navigation',
+    context: 'outline',
+  },
+  {
+    action: 'toggleAllBodies',
+    combo: { key: 'B', ctrl: true, shift: true },
+    label: 'Hide/show all bodies',
     category: 'Navigation',
     context: 'outline',
   },

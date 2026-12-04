@@ -6,7 +6,7 @@ import {
   TRANSITION_STATUS_FLASH,
   TRANSITION_BASE,
 } from '@/lib/constants'
-import { ChevronRight, Calendar, Tag } from 'lucide-vue-next'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Calendar, Tag } from 'lucide-vue-next'
 import { useDocStore } from '@/stores/doc'
 import { useSettingsStore } from '@/stores/settings'
 import TagPicker from '@/components/shared/TagPicker.vue'
@@ -15,6 +15,7 @@ import { tagStyle } from '@/lib/tag-colors'
 import { dueDateUrgency, formatDueDate } from '@/lib/due-date'
 import DatePicker from '@/components/shared/DatePicker.vue'
 import { useRowEditing } from '@/composables/outline/useRowEditing'
+import { hasBody } from '@/lib/body-visibility'
 import type { Node } from '@/types'
 
 const props = defineProps<{
@@ -66,6 +67,11 @@ const {
   onStatusClick,
   onPickStatus,
 } = useRowEditing(props, () => isEditing.value)
+
+const rowHasBody = computed(() => hasBody(localText.value))
+const bodyToggled = computed(() => store.isBodyHidden(props.node.id))
+// The body stays visible while editing so the inputs have their layout
+const bodyHidden = computed(() => bodyToggled.value && !isEditing.value)
 
 const statusPulse = ref(false)
 let pulseTimeout: ReturnType<typeof setTimeout> | null = null
@@ -268,11 +274,21 @@ function onRowPointerDown(e: PointerEvent) {
           <!-- eslint-disable vue/no-v-html -->
           <div v-html="renderedLines.first" />
           <div
-            v-if="renderedLines.rest"
+            v-if="renderedLines.rest && !bodyHidden"
             data-body-display
             class="mt-1.5 text-(--text-muted) leading-5 whitespace-pre-wrap"
             v-html="renderedLines.rest.join('\n')"
           />
+          <button
+            v-else-if="renderedLines.rest"
+            type="button"
+            aria-label="Show body"
+            class="mt-0.5 px-1 rounded text-(--text-faint) hover:text-(--text-muted) hover:bg-(--bg-hover) cursor-pointer leading-4"
+            @pointerdown.stop
+            @click.stop="store.toggleBody(node.id)"
+          >
+            …
+          </button>
         </template>
         <template v-else>(empty)</template>
       </div>
@@ -373,6 +389,17 @@ function onRowPointerDown(e: PointerEvent) {
       @mousedown.prevent
       @click.stop
     >
+      <button
+        v-if="rowHasBody"
+        type="button"
+        class="p-1 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-muted) cursor-pointer"
+        :title="bodyToggled ? 'Show body' : 'Hide body'"
+        aria-label="Toggle body"
+        :aria-pressed="bodyToggled"
+        @click="store.toggleBody(node.id)"
+      >
+        <component :is="bodyToggled ? ChevronsUpDown : ChevronsDownUp" class="w-3.5 h-3.5" />
+      </button>
       <div v-if="settings.showTags && !(node.tags?.length > 0)" class="relative" data-tag-picker>
         <button
           type="button"

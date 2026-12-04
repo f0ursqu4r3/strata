@@ -14,9 +14,12 @@ import {
   Calendar,
   Clock,
   ArrowRightLeft,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide-vue-next'
 import { useDocStore } from '@/stores/doc'
 import { resolveStatusIcon } from '@/lib/status-icons'
+import { hasBody } from '@/lib/body-visibility'
 import { UiMenuItem, UiMenuDivider } from '@/components/ui'
 import BaseContextMenu from './BaseContextMenu.vue'
 import type { Status } from '@/types'
@@ -72,6 +75,17 @@ function onTags() {
 function onDuplicate() {
   store.selectNode(props.nodeId)
   store.duplicateNode(props.nodeId)
+  emit('close')
+}
+
+const canToggleBody = computed(() => {
+  const node = store.nodes.get(props.nodeId)
+  return !isMultiSelect.value && node !== undefined && hasBody(node.text)
+})
+const bodyHidden = computed(() => store.isBodyHidden(props.nodeId))
+
+function onToggleBody() {
+  store.toggleBody(props.nodeId)
   emit('close')
 }
 
@@ -143,6 +157,13 @@ function onHistory() {
     @close="emit('close')"
   >
     <UiMenuItem v-if="!isMultiSelect" :icon="Pencil" @click="onEdit"> Edit </UiMenuItem>
+    <UiMenuItem
+      v-if="canToggleBody"
+      :icon="bodyHidden ? ChevronsUpDown : ChevronsDownUp"
+      @click="onToggleBody"
+    >
+      {{ bodyHidden ? 'Show body' : 'Hide body' }}
+    </UiMenuItem>
 
     <!-- Status submenu -->
     <div class="relative" @mouseenter="showStatusSub = true" @mouseleave="showStatusSub = false">
