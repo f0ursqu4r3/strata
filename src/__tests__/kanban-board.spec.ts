@@ -68,3 +68,54 @@ describe('Kanban board card indentation', () => {
     expect(indent('grandchild')).toBe('0.75rem')
   })
 })
+
+describe('Kanban board selection scroll', () => {
+  const scrollIntoView = vi.fn()
+
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    scrollIntoView.mockClear()
+  })
+
+  function mountBoard() {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    Element.prototype.scrollIntoView = scrollIntoView
+    const pinia = createPinia()
+    const store = useDocStore(pinia)
+    store.rootId = 'root'
+    store.nodes = new Map(
+      [makeNode('root', null), makeNode('a', 'root'), makeNode('b', 'root')].map((n) => [n.id, n]),
+    )
+    const board = mount(KanbanBoard, { global: { plugins: [pinia] } })
+    return { store, board }
+  }
+
+  it('scrolls the selected card into view on both axes', async () => {
+    const { store, board } = mountBoard()
+
+    store.selectNode('b')
+    await nextTick()
+    await nextTick()
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    expect(scrollIntoView.mock.contexts[0]).toBe(board.get('[data-card-id="b"]').element)
+  })
+
+  it('does nothing when the selected node has no card', async () => {
+    const { store } = mountBoard()
+
+    store.selectNode('root')
+    await nextTick()
+    await nextTick()
+    store.clearSelection()
+    await nextTick()
+    await nextTick()
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+})

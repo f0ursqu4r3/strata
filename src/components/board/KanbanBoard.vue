@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { Settings2, Calendar, Tag } from 'lucide-vue-next'
 import { useDocStore } from '@/stores/doc'
 import { useSettingsStore } from '@/stores/settings'
@@ -43,6 +43,22 @@ const cardIndents = computed(() => {
 })
 
 const flashingCards = ref(new Set<string>())
+const boardRef = ref<HTMLElement | null>(null)
+
+// Keep the selected card in view, in its column list and in the horizontal strip
+watch(
+  () => store.selection.current,
+  async (id) => {
+    if (!id) return
+    await nextTick()
+    for (const card of boardRef.value?.querySelectorAll<HTMLElement>('[data-card-id]') ?? []) {
+      if (card.dataset.cardId === id) {
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        return
+      }
+    }
+  },
+)
 const flashTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 const prevStatuses = new Map<string, string>()
 
@@ -137,7 +153,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
 </script>
 
 <template>
-  <div class="flex flex-col h-full bg-(--bg-primary)">
+  <div ref="boardRef" class="flex flex-col h-full bg-(--bg-primary)">
     <!-- Kanban header with gear button -->
     <div class="flex items-center justify-end gap-1 px-3 pt-2 pb-0 shrink-0">
       <button
