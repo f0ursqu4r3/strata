@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSettingsStore, type OutlineRevealMode } from '@/stores/settings'
+import { useSettingsStore, type BoardTitleLines, type OutlineRevealMode } from '@/stores/settings'
 import { themeRegistry } from '@/data/theme-registry'
 import { UiModal, UiToggle } from '@/components/ui'
 import { isAgentBridgeWindow } from '@/composables/useAgentBridge'
@@ -107,6 +107,29 @@ const settings = useSettingsStore()
           >
             <option value="nearest-parent">Scroll to nearest visible parent</option>
             <option value="expand">Expand and scroll into view</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-4">
+          <label for="settings-board-title-lines" class="min-w-0">
+            <span class="block text-sm text-(--text-secondary)">Board card title lines</span>
+            <span class="block text-xs text-(--text-faint)">
+              Longer titles wrap, then truncate
+            </span>
+          </label>
+          <select
+            id="settings-board-title-lines"
+            class="w-56 shrink-0 rounded border border-(--border-primary) bg-(--bg-secondary) px-2 py-1 text-sm text-(--text-secondary)"
+            :value="settings.boardTitleLines"
+            @change="
+              settings.setBoardTitleLines(
+                Number(($event.target as HTMLSelectElement).value) as BoardTitleLines,
+              )
+            "
+          >
+            <option :value="1">1 line</option>
+            <option :value="2">2 lines</option>
+            <option :value="3">3 lines</option>
           </select>
         </div>
 

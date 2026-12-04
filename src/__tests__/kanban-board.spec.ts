@@ -171,3 +171,68 @@ describe('Kanban board card actions overlay', () => {
     expect(actions(board, 'plain').findAll('button')).toHaveLength(1)
   })
 })
+
+describe('Kanban board card titles', () => {
+  async function mountBoard(text = 'A long title') {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const pinia = createPinia()
+    const store = useDocStore(pinia)
+    store.rootId = 'root'
+    store.nodes = new Map(
+      [makeNode('root', null), makeNode('a', 'root', { text })].map((n) => [n.id, n]),
+    )
+    const board = mount(KanbanBoard, { global: { plugins: [pinia] } })
+    const { useSettingsStore } = await import('@/stores/settings')
+    return { store, board, settings: useSettingsStore() }
+  }
+
+  const title = (board: Awaited<ReturnType<typeof mountBoard>>['board']) =>
+    board.get('[data-card-id="a"] [data-card-title]')
+
+  it('wraps the title and clamps it to three lines by default', async () => {
+    const { board } = await mountBoard()
+
+    expect(title(board).classes()).toContain('line-clamp-3')
+    expect(title(board).classes()).not.toContain('whitespace-nowrap')
+  })
+
+  it.each([1, 2, 3] as const)('clamps to %i line(s) when the setting says so', async (lines) => {
+    const { board, settings } = await mountBoard()
+
+    settings.setBoardTitleLines(lines)
+    await nextTick()
+
+    expect(title(board).classes()).toContain(`line-clamp-${lines}`)
+  })
+
+  it('edits the title in a wrapping textarea and commits on Enter', async () => {
+    const { board, store } = await mountBoard()
+
+    await board.get('[data-card-id="a"]').trigger('dblclick')
+    await nextTick()
+    const field = board.get('[data-card-id="a"] textarea')
+    expect(board.find('[data-card-id="a"] input').exists()).toBe(false)
+
+    await field.setValue('first\nsecond')
+    store.flushTextDebounce()
+    expect(store.nodes.get('a')!.text).toBe('first second')
+
+    await field.trigger('keydown', { key: 'Enter' })
+    expect(board.find('[data-card-id="a"] textarea').exists()).toBe(false)
+  })
+
+  it('keeps the body of an item when its title is edited', async () => {
+    const { board, store } = await mountBoard('Title\nbody line')
+
+    await board.get('[data-card-id="a"]').trigger('dblclick')
+    await nextTick()
+    await board.get('[data-card-id="a"] textarea').setValue('New title')
+    store.flushTextDebounce()
+
+    expect(store.nodes.get('a')!.text).toBe('New title\nbody line')
+  })
+})

@@ -5,10 +5,16 @@ import { useDocStore } from '@/stores/doc'
 import { getBody, combineText } from '@/lib/text-utils'
 import type { Node } from '@/types'
 
+/** Grow a textarea to fit its wrapped text. */
+function autoSize(el: HTMLTextAreaElement) {
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight + 'px'
+}
+
 export function useBoardEditing(isDragging: Ref<boolean>, editingCardId: Ref<string | null>) {
   const store = useDocStore()
 
-  const editInputRef = ref<HTMLInputElement | null>(null)
+  const editInputRef = ref<HTMLTextAreaElement | null>(null)
 
   function onCardClick(node: Node) {
     if (isDragging.value) return
@@ -24,12 +30,17 @@ export function useBoardEditing(isDragging: Ref<boolean>, editingCardId: Ref<str
         input.focus()
         const len = input.value.length
         input.setSelectionRange(len, len)
+        autoSize(input)
       }
     })
   }
 
   function onCardInput(e: Event, node: Node) {
-    const newTitle = (e.target as HTMLInputElement).value
+    const field = e.target as HTMLTextAreaElement
+    // A title is one logical line: pasted line breaks become spaces
+    const newTitle = field.value.replace(/\r?\n/g, ' ')
+    if (newTitle !== field.value) field.value = newTitle
+    autoSize(field)
     store.updateText(node.id, combineText(newTitle, getBody(node.text)))
   }
 

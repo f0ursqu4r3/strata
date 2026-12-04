@@ -45,6 +45,9 @@ const cardIndents = computed(() => {
 const flashingCards = ref(new Set<string>())
 const boardRef = ref<HTMLElement | null>(null)
 
+const TITLE_CLAMP_CLASSES = { 1: 'line-clamp-1', 2: 'line-clamp-2', 3: 'line-clamp-3' } as const
+const titleClampClass = computed(() => TITLE_CLAMP_CLASSES[settings.boardTitleLines])
+
 // Keep the selected card in view, in its column list and in the horizontal strip
 watch(
   () => store.selection.current,
@@ -292,14 +295,17 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                   <div class="relative">
                     <!-- eslint-disable vue/no-v-html -->
                     <div
-                      class="text-(--text-secondary) leading-snug overflow-hidden text-ellipsis whitespace-nowrap strata-text"
-                      :class="{ invisible: editingCardId === node.id }"
+                      v-if="editingCardId !== node.id"
+                      data-card-title
+                      class="text-(--text-secondary) leading-snug wrap-break-word strata-text"
+                      :class="titleClampClass"
                       v-html="renderInlineMarkdown(getTitle(node.text) || '(empty)')"
                     />
-                    <input
-                      v-if="editingCardId === node.id"
+                    <textarea
+                      v-else
                       ref="editInputRef"
-                      class="absolute inset-0 w-full text-(--text-secondary) leading-snug border-none outline-none bg-(--bg-secondary) p-0 font-[inherit] strata-text focus-visible:ring-1 focus-visible:ring-(--accent-400) focus-visible:rounded"
+                      rows="1"
+                      class="m-0 block w-full resize-none overflow-hidden text-(--text-secondary) leading-snug border-none outline-none bg-(--bg-secondary) p-0 font-[inherit] strata-text focus-visible:ring-1 focus-visible:ring-(--accent-400) focus-visible:rounded"
                       :value="getTitle(node.text)"
                       @input="onCardInput($event, node)"
                       @blur="onCardEditBlur"
