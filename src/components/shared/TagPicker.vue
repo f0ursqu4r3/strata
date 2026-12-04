@@ -152,7 +152,7 @@ onUnmounted(() => {
       :key="tag"
       :data-tag-pill="tag"
       class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0"
-      :class="getTagStyle(tag) ? '' : 'bg-(--accent-100) text-(--accent-700)'"
+      :class="getTagStyle(tag) ? '' : 'strata-tag-default'"
       :style="getTagStyle(tag) ?? {}"
     >
       <!-- Color dot (click to change color) -->

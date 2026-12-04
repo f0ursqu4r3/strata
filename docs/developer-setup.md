@@ -128,7 +128,7 @@ src/
 │   ├── usePickerClickOutside.ts
 │   └── useReducedMotion.ts
 ├── data/
-│   └── theme-registry.ts   # Theme definitions (11 themes)
+│   └── theme-registry.ts   # Theme definitions (13 themes)
 ├── lib/
 │   ├── constants.ts         # App-wide constants
 │   ├── doc-export.ts        # Document export helpers

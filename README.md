@@ -32,7 +32,7 @@ Your documents are plain `.md` files that live on your filesystem. Open them in 
 
 **Search everywhere** — Full-text search across the current document or all documents in your workspace. Command palette for quick actions.
 
-**Themes** — Light and dark modes with 11 built-in themes including GitHub, Nord, Dracula, Solarized, Catppuccin, and Tokyo Night.
+**Themes** — Light and dark modes with 13 built-in themes including Strata, GitHub, Nord, Dracula, Solarized, Catppuccin, and Tokyo Night.
 
 **Export** — JSON, Markdown, OPML, or plain text. Exports respect your current zoom level.
 

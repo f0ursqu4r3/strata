@@ -370,10 +370,12 @@ Click the **gear icon** in the toolbar to open the settings panel. These are glo
 
 ### Themes
 
-Strata includes 11 themes:
+Strata includes 13 themes. Strata Light and Strata Dark are the defaults on a new install.
 
 | Theme           | Appearance |
 | --------------- | ---------- |
+| Strata Light    | Light      |
+| Strata Dark     | Dark       |
 | GitHub Light    | Light      |
 | GitHub Dark     | Dark       |
 | Monokai         | Dark       |

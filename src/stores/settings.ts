@@ -110,7 +110,7 @@ function loadSettings(): {
   // Fresh install: respect system preference
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
   return {
-    theme: prefersDark ? 'github-dark' : 'github-light',
+    theme: prefersDark ? 'strata-dark' : 'strata-light',
     fontSize: 14,
     showTags: true,
     showBoardTags: true,

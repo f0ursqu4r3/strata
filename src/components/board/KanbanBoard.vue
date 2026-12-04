@@ -218,7 +218,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
             />
             <span>{{ col.def.label }}</span>
             <span
-              class="ml-auto bg-(--bg-active) rounded-full px-2 py-px text-[11px] font-medium text-(--text-muted)"
+              class="ml-auto bg-(--bg-active) rounded-full px-2 py-px text-[11px] font-medium tabular-nums text-(--text-muted)"
             >
               {{ col.nodes.length }}
             </span>
@@ -242,7 +242,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                   :data-card-id="node.id"
                   class="group/card relative bg-(--bg-secondary) border rounded-md px-3 py-2.5 cursor-grab transition-[box-shadow,border-color,opacity] hover:border-(--border-hover) hover:shadow-sm active:cursor-grabbing select-none"
                   :class="{
-                    'border-(--accent-500) shadow-[0_0_0_1px_var(--accent-500)]':
+                    'border-(--accent-500) shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent-500)_20%,transparent)]':
                       store.selection.current === node.id && dragNodeId !== node.id,
                     'opacity-30! border-dashed! border-(--border-secondary)! shadow-none! cursor-grabbing!':
                       dragNodeId === node.id,
@@ -334,16 +334,11 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                     <button
                       v-if="node.dueDate && editingDateCardId !== node.id"
                       type="button"
-                      class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer hover:opacity-80"
+                      class="strata-due cursor-pointer hover:opacity-80"
                       :class="{
-                        'bg-(--color-danger-bg) text-(--color-danger)':
-                          dueDateUrgency(node.dueDate) === 'overdue',
-                        'bg-(--color-warning-bg) text-(--color-warning)':
-                          dueDateUrgency(node.dueDate) === 'today',
-                        'bg-(--color-info-bg) text-(--color-info)':
-                          dueDateUrgency(node.dueDate) === 'soon',
-                        'bg-(--bg-active) text-(--text-muted)':
-                          dueDateUrgency(node.dueDate) === 'normal',
+                        'strata-due--overdue': dueDateUrgency(node.dueDate) === 'overdue',
+                        'strata-due--today': dueDateUrgency(node.dueDate) === 'today',
+                        'strata-due--soon': dueDateUrgency(node.dueDate) === 'soon',
                       }"
                       :aria-label="'Due date: ' + formatDueDate(node.dueDate)"
                       @click="onDateClick($event, node.id)"
@@ -388,9 +383,7 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                         :key="tag"
                         class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
                         :class="
-                          tagStyle(tag, store.tagColors, settings.dark)
-                            ? ''
-                            : 'bg-(--accent-100) text-(--accent-700) hover:bg-(--accent-200)'
+                          tagStyle(tag, store.tagColors, settings.dark) ? '' : 'strata-tag-default'
                         "
                         :style="tagStyle(tag, store.tagColors, settings.dark) ?? {}"
                       >
@@ -430,9 +423,9 @@ function onDatePickerUpdate(nodeId: string, value: number | null) {
                 col.nodes.length === 0 &&
                 !(dragNodeId && dragOverColumn === col.def.id && dropInsertIndex === 0)
               "
-              class="text-center text-(--text-faint) text-xs py-6"
+              class="text-center text-(--text-faint) text-xs py-5 rounded-md border border-dashed border-(--border-primary)"
             >
-              No items yet
+              Drag a card here
             </div>
           </div>
         </div>

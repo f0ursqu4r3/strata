@@ -1,11 +1,23 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
 @import './themes.css';
 @import './transitions.css';
+
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
 html,
 body,
 #app {
   height: 100%;
+}
+
+body {
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ── Design tokens: fallback (light) ── */
@@ -62,6 +74,10 @@ body,
   --accent-700: #1d4ed8;
 
   --strata-font-size: 14px;
+
+  /* Motion: exponential ease-out, no bounce */
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Design tokens: fallback (dark) ── */
@@ -102,6 +118,17 @@ body,
   font-size: var(--strata-font-size);
 }
 
+/* Smooth hover and focus color changes on buttons. In the base layer so any
+   Tailwind transition utility on the element still wins. */
+@layer base {
+  button,
+  [role='button'] {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-out);
+  }
+}
+
 /* ── Reusable popup/menu surface ── */
 .strata-popup {
   background: var(--bg-secondary);
@@ -110,7 +137,7 @@ body,
   box-shadow:
     0 10px 15px -3px rgb(0 0 0 / 0.1),
     0 4px 6px -4px rgb(0 0 0 / 0.1);
-  animation: popup-in 100ms ease-out;
+  animation: popup-in 140ms var(--ease-out);
 }
 
 @keyframes popup-in {
@@ -120,9 +147,51 @@ body,
   }
 }
 
+/* ── Chips ──
+   Tags: tinted rounded rectangles. Due dates: outlined pills.
+   Both derive from the theme so they stay calm in every theme. */
+.strata-tag-default {
+  color: color-mix(in oklab, var(--accent-500) 65%, var(--text-primary));
+  background: color-mix(in oklab, var(--accent-500) 13%, transparent);
+  transition: background-color 120ms var(--ease-out);
+}
+
+.strata-tag-default:hover {
+  background: color-mix(in oklab, var(--accent-500) 20%, transparent);
+}
+
+.strata-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1px 7px 1px 6px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, currentColor 24%, transparent);
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.strata-due--overdue {
+  color: var(--color-danger);
+  background: color-mix(in oklab, var(--color-danger) 10%, transparent);
+}
+
+.strata-due--today {
+  color: var(--color-warning);
+  background: color-mix(in oklab, var(--color-warning) 10%, transparent);
+}
+
+.strata-due--soon {
+  color: var(--color-info);
+  background: color-mix(in oklab, var(--color-info) 8%, transparent);
+}
+
 /* ── Inline markdown styles ── */
 .strata-md-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
   padding: 0.1em 0.35em;
   border-radius: 3px;

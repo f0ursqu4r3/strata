@@ -12,6 +12,20 @@ export interface ThemeDefinition {
 
 export const themeRegistry: ThemeDefinition[] = [
   {
+    key: 'strata-light',
+    label: 'Strata Light',
+    appearance: 'light',
+    pair: 'strata-dark',
+    preview: { bg: '#fcfaf6', fg: '#1e1a15', accent: '#087970' },
+  },
+  {
+    key: 'strata-dark',
+    label: 'Strata Dark',
+    appearance: 'dark',
+    pair: 'strata-light',
+    preview: { bg: '#15120f', fg: '#eeebe5', accent: '#6bc4b3' },
+  },
+  {
     key: 'github-light',
     label: 'GitHub Light',
     appearance: 'light',

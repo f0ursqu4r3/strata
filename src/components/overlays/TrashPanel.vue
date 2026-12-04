@@ -60,7 +60,7 @@ function formatDate(ts: number | undefined): string {
               v-if="store.trashedNodes.length === 0"
               class="p-6 text-center text-(--text-faint) text-sm"
             >
-              Trash is empty
+              Trash is empty. Deleted items appear here, and you can restore them.
             </div>
             <div
               v-for="node in store.trashedNodes"

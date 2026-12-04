@@ -69,7 +69,7 @@ const {
 
         <!-- No results -->
         <div v-else-if="!hasResults" class="px-4 py-8 text-center text-sm text-(--text-faint)">
-          No matches found
+          No matches for “{{ query.trim() }}”
         </div>
 
         <div v-else class="py-1">

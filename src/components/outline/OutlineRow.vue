@@ -268,6 +268,7 @@ function onRowPointerDown(e: PointerEvent) {
         :class="[
           isEditing ? 'invisible pointer-events-none' : 'select-text',
           localText ? 'text-(--text-secondary)' : 'text-(--text-faint) italic',
+          hasChildren && localText ? 'font-[550] text-(--text-primary)' : '',
         ]"
       >
         <template v-if="renderedLines">
@@ -297,6 +298,7 @@ function onRowPointerDown(e: PointerEvent) {
           ref="titleInputRef"
           type="text"
           class="w-full border-none outline-none bg-transparent font-[inherit] text-(--text-secondary) p-0 strata-text leading-5 placeholder:text-(--text-faint) placeholder:italic select-text focus-visible:ring-1 focus-visible:ring-(--accent-400) focus-visible:rounded"
+          :class="hasChildren ? 'font-[550]! text-(--text-primary)!' : ''"
           :value="localTitle"
           placeholder="(empty)"
           tabindex="-1"
@@ -336,11 +338,7 @@ function onRowPointerDown(e: PointerEvent) {
         :key="tag"
         type="button"
         class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer hover:opacity-80 transition-opacity"
-        :class="
-          tagStyle(tag, store.tagColors, settings.dark)
-            ? ''
-            : 'bg-(--accent-100) text-(--accent-700) hover:bg-(--accent-200)'
-        "
+        :class="tagStyle(tag, store.tagColors, settings.dark) ? '' : 'strata-tag-default'"
         :style="tagStyle(tag, store.tagColors, settings.dark) ?? {}"
         :aria-label="'Tag: ' + tag"
         @click.stop="showTagPicker = !showTagPicker"
@@ -365,12 +363,11 @@ function onRowPointerDown(e: PointerEvent) {
       <button
         v-if="nodeDueLabel && !showDatePicker"
         type="button"
-        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer"
+        class="strata-due cursor-pointer"
         :class="{
-          'bg-(--color-danger-bg) text-(--color-danger)': nodeDueUrgency === 'overdue',
-          'bg-(--color-warning-bg) text-(--color-warning)': nodeDueUrgency === 'today',
-          'bg-(--color-info-bg) text-(--color-info)': nodeDueUrgency === 'soon',
-          'bg-(--bg-active) text-(--text-muted)': nodeDueUrgency === 'normal',
+          'strata-due--overdue': nodeDueUrgency === 'overdue',
+          'strata-due--today': nodeDueUrgency === 'today',
+          'strata-due--soon': nodeDueUrgency === 'soon',
         }"
         :aria-label="'Due date: ' + nodeDueLabel"
         @click="showDatePicker = true"

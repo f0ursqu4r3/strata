@@ -1,3 +1,4 @@
+import '@fontsource-variable/geist'
 import './capture.css'
 import './styles/themes.css'
 import { addToInbox } from '@/lib/inbox'
@@ -5,7 +6,7 @@ import { addToInbox } from '@/lib/inbox'
 // Apply theme from settings
 const settingsRaw = localStorage.getItem('strata-settings')
 const settings = settingsRaw ? JSON.parse(settingsRaw) : {}
-const theme = settings.theme || 'github-dark'
+const theme = settings.theme || 'strata-dark'
 document.documentElement.setAttribute('data-theme', theme)
 
 const app = document.getElementById('capture-app')!

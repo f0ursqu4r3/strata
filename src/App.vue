@@ -4,7 +4,9 @@ import {
   Layers,
   Search,
   Upload,
+  Download,
   Keyboard,
+  MoreHorizontal,
   Settings,
   ChevronRight,
   Tag,
@@ -23,6 +25,8 @@ import { useDocumentsStore } from '@/stores/documents'
 import OutlineView from '@/components/outline/OutlineView.vue'
 import KanbanBoard from '@/components/board/KanbanBoard.vue'
 import DocumentSidebar from '@/components/sidebar/DocumentSidebar.vue'
+import { UiDropdown, UiMenu, UiMenuItem, UiMenuDivider } from '@/components/ui'
+import type { ExportFormat } from '@/lib/doc-export'
 
 // Lazy-load overlay modals — only loaded when opened
 const ShortcutsModal = defineAsyncComponent(
@@ -30,7 +34,6 @@ const ShortcutsModal = defineAsyncComponent(
 )
 const SettingsPanel = defineAsyncComponent(() => import('@/components/settings/SettingsPanel.vue'))
 const TrashPanel = defineAsyncComponent(() => import('@/components/overlays/TrashPanel.vue'))
-const ExportMenu = defineAsyncComponent(() => import('@/components/overlays/ExportMenu.vue'))
 const StatusEditor = defineAsyncComponent(() => import('@/components/settings/StatusEditor.vue'))
 const DocumentSettingsPanel = defineAsyncComponent(
   () => import('@/components/settings/DocumentSettingsPanel.vue'),
@@ -65,6 +68,14 @@ const docsStore = useDocumentsStore()
 const showShortcuts = ref(false)
 const showSettings = ref(false)
 const showTrash = ref(false)
+const importError = ref('')
+
+const exportFormats: { key: ExportFormat; label: string }[] = [
+  { key: 'json', label: 'JSON' },
+  { key: 'markdown', label: 'Markdown' },
+  { key: 'opml', label: 'OPML' },
+  { key: 'plaintext', label: 'Plain text' },
+]
 const showStatusEditor = ref(false)
 const showDocSettings = ref(false)
 const showGlobalSearch = ref(false)
@@ -363,7 +374,7 @@ async function onFileSelected(e: Event) {
   try {
     await store.importJSON(text)
   } catch (err) {
-    alert('Failed to import: ' + (err as Error).message)
+    importError.value = (err as Error).message || 'The file could not be read.'
   }
   // Reset input
   if (fileInputRef.value) fileInputRef.value.value = ''
@@ -444,7 +455,7 @@ function onZoomRoot() {
             type="button"
             v-for="m in modes"
             :key="m.key"
-            class="border-none px-3 sm:px-3.5 py-1 text-[13px] font-medium cursor-pointer rounded transition-all"
+            class="border-none px-3 sm:px-3.5 py-1 text-[13px] font-medium cursor-pointer rounded transition-[background-color,color,box-shadow]"
             :class="
               store.viewMode === m.key
                 ? 'bg-(--bg-secondary) text-(--text-primary) shadow-sm ring-1 ring-(--accent-200)'
@@ -621,36 +632,43 @@ function onZoomRoot() {
           </div>
         </div>
 
-        <div class="hidden sm:block">
-          <ExportMenu />
-        </div>
-        <button
-          type="button"
-          class="p-1.5 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer hidden sm:block"
-          title="Import"
-          aria-label="Import"
-          @click="onImportClick"
-        >
-          <Upload class="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          class="p-1.5 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer"
-          title="Trash"
-          aria-label="Trash"
-          @click="showTrash = true"
-        >
-          <Trash2 class="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          class="p-1.5 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer hidden sm:block"
-          title="Keyboard shortcuts"
-          aria-label="Keyboard shortcuts"
-          @click="showShortcuts = true"
-        >
-          <Keyboard class="w-4 h-4" />
-        </button>
+        <!-- More: import, export, trash, shortcuts -->
+        <UiDropdown align="right" width="w-48">
+          <template #trigger>
+            <button
+              type="button"
+              class="p-1.5 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer"
+              title="More"
+              aria-label="More actions"
+              aria-haspopup="menu"
+            >
+              <MoreHorizontal class="w-4 h-4" />
+            </button>
+          </template>
+          <UiMenu>
+            <UiMenuItem :icon="Upload" @click="onImportClick">Import JSON…</UiMenuItem>
+            <UiMenuDivider />
+            <div
+              role="presentation"
+              class="px-3 pt-1 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-(--text-faint)"
+            >
+              Export as
+            </div>
+            <UiMenuItem
+              v-for="f in exportFormats"
+              :key="f.key"
+              :icon="Download"
+              @click="store.downloadExport(f.key)"
+            >
+              {{ f.label }}
+            </UiMenuItem>
+            <UiMenuDivider />
+            <UiMenuItem :icon="Trash2" @click="showTrash = true">Trash</UiMenuItem>
+            <UiMenuItem :icon="Keyboard" shortcut="?" @click="showShortcuts = true">
+              Keyboard shortcuts
+            </UiMenuItem>
+          </UiMenu>
+        </UiDropdown>
         <button
           type="button"
           class="p-1.5 rounded hover:bg-(--bg-hover) text-(--text-faint) hover:text-(--text-tertiary) cursor-pointer"
@@ -678,6 +696,25 @@ function onZoomRoot() {
         />
       </div>
     </header>
+
+    <!-- Import error -->
+    <div
+      v-if="importError"
+      role="alert"
+      class="flex items-center gap-3 px-4 py-2 text-xs border-b border-(--border-primary) bg-(--color-danger-bg) text-(--color-danger) shrink-0"
+    >
+      <span class="flex-1 min-w-0 truncate" :title="importError">
+        Import failed: {{ importError }}
+      </span>
+      <button
+        type="button"
+        class="p-0.5 rounded hover:bg-(--bg-hover) cursor-pointer"
+        aria-label="Dismiss import error"
+        @click="importError = ''"
+      >
+        <X class="w-3.5 h-3.5" />
+      </button>
+    </div>
 
     <!-- Zoom breadcrumb bar -->
     <div
@@ -829,6 +866,6 @@ function onZoomRoot() {
   min-height: 3px !important;
 }
 .splitpanes__splitter:hover {
-  background: var(--accent-300) !important;
+  background: color-mix(in oklab, var(--accent-400) 55%, var(--border-primary)) !important;
 }
 </style>

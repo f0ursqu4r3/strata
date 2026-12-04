@@ -3,7 +3,7 @@ import { ref, watch, nextTick, computed } from 'vue'
 import { useDocStore } from '@/stores/doc'
 import { useDocumentsStore } from '@/stores/documents'
 import { useSettingsStore } from '@/stores/settings'
-import { isFileSystemMode } from '@/lib/platform'
+import { isFileSystemMode, isTauri } from '@/lib/platform'
 import { matchesCombo, type ShortcutAction } from '@/lib/shortcuts'
 import { rankAfter, initialRank } from '@/lib/rank'
 import { hasBody } from '@/lib/body-visibility'
@@ -17,7 +17,7 @@ import { useFileDrop } from '@/composables/outline/useFileDrop'
 import OutlineRow from './OutlineRow.vue'
 import ContextMenu from '../shared/ContextMenu.vue'
 import BaseContextMenu from '../shared/BaseContextMenu.vue'
-import { UiMenuItem } from '@/components/ui'
+import { UiKbd, UiMenuItem } from '@/components/ui'
 import { ClipboardPaste } from 'lucide-vue-next'
 import NodeHistory from './NodeHistory.vue'
 
@@ -27,6 +27,16 @@ const emit = defineEmits<{
 }>()
 
 const store = useDocStore()
+
+const filtersActive = computed(
+  () => !!store.filters.search || !!store.filters.tag || store.filters.dueDate !== 'all',
+)
+function clearFilters() {
+  store.filters.search = ''
+  store.filters.tag = null
+  store.filters.dueDate = 'all'
+}
+const modKey = isTauri() ? '⌘' : 'Ctrl'
 const docsStore = useDocumentsStore()
 const settings = useSettingsStore()
 const containerRef = ref<HTMLElement | null>(null)
@@ -404,9 +414,28 @@ watch(
       </TransitionGroup>
       <div
         v-if="store.visibleRows.length === 0"
-        class="p-6 text-center text-(--text-faint) text-sm"
+        class="px-6 py-10 text-center text-sm text-(--text-faint)"
       >
-        No items. Press Enter or double-click to create one.
+        <template v-if="filtersActive">
+          <p>No items match the current filters.</p>
+          <button
+            type="button"
+            class="mt-2 text-(--accent-500) hover:text-(--accent-600) hover:underline cursor-pointer"
+            @click="clearFilters"
+          >
+            Clear filters
+          </button>
+        </template>
+        <template v-else>
+          <p class="text-(--text-muted)">This outline is empty.</p>
+          <p class="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 text-xs">
+            <UiKbd size="xs">Enter</UiKbd> add an item
+            <span aria-hidden="true">·</span>
+            <UiKbd size="xs">Tab</UiKbd> indent
+            <span aria-hidden="true">·</span>
+            <UiKbd size="xs">{{ modKey }}+K</UiKbd> commands
+          </p>
+        </template>
       </div>
     </div>
 
