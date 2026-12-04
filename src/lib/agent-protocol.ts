@@ -3,7 +3,7 @@ type DocumentTarget =
   | { documentId: string; document?: never }
 
 export type AgentCommand =
-  | { action: 'list'; documentId?: string }
+  | { action: 'list'; documentId?: string; document?: undefined }
   | (DocumentTarget & { action: 'add'; actor: string; parent?: string; text: string })
   | (DocumentTarget & { action: 'status'; actor: string; task: string; status: string })
   | (DocumentTarget & { action: 'note'; actor: string; task: string; text: string })

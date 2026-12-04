@@ -13,6 +13,19 @@ function markdown(id: string | null, ...tasks: string[]) {
   return [...header, ...tasks.map((task) => `- [ ] ${task}`), ''].join('\n')
 }
 
+interface TaskSummary {
+  id: string
+  parent: string | null
+  title: string
+  text: string
+  status: string
+}
+interface CommandResult {
+  tasks: TaskSummary[]
+  task: TaskSummary
+  documentId: string | null
+}
+
 function setup(initial: Record<string, string>) {
   const disk = new Map(Object.entries(initial))
   const loaded = new Set<string>()
@@ -44,7 +57,9 @@ function setup(initial: Record<string, string>) {
     loaded,
     writes,
     reads,
-    closed,
+    closed: {
+      run: async (command: AgentCommand) => (await closed.run(command)) as unknown as CommandResult,
+    },
     files,
     setWrites: (value: boolean) => (writesAllowed = value),
   }
