@@ -37,7 +37,7 @@ const TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "list_tasks",
         action: "list",
-        description: "Read the open Strata document's tasks, parent IDs and valid status IDs.",
+        description: "Read a Strata document's tasks, parent IDs and valid status IDs.",
         required: &[],
         optional: &[],
     },
@@ -165,7 +165,7 @@ impl ServerHandler for StrataServer {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("strata", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Keep the target document open in Strata's main window. Pass its document ID with each tool call. Use a distinct actor name for each sub-agent.",
+                "Keep the Strata desktop app running. The document does not need to be open. Pass its document ID with each tool call. Use a distinct actor name for each sub-agent.",
             )
     }
 

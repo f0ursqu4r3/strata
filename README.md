@@ -56,13 +56,14 @@ Open the project in Strata's main window. In **Document Settings**, select
 > Use Strata document `<document ID>` to track your work. Create a task and update its status as
 > you work. Give each sub-agent the document ID, the parent task ID, and a distinct actor name.
 
-The server offers `list_tasks`, `add_task`, `set_status`, and `add_note`. Calls require the
-document with that ID to be open in Strata's main window. The ID stays with the Markdown file
-when you rename or move it.
+The server offers `list_tasks`, `add_task`, `set_status`, and `add_note`. Strata must be running.
+The document does not need to be open. If it is open in the main window, Strata applies the change
+there. If it is not open, Strata edits the Markdown file in your workspace. The ID stays with the
+file when you rename or move it.
 
 ### CLI
 
-Open your project document in the main Strata desktop window. From this checkout, run `bun run agent list` to get the document path, task IDs, and status IDs. Each agent can use its own `--actor` name. The CLI returns JSON.
+From this checkout, run `bun run agent list` to get the document path, task IDs, and status IDs. Each agent can use its own `--actor` name. The CLI returns JSON.
 
 ```sh
 bun run agent add --document "$PROJECT" --actor lead --text "Ship the release"
@@ -74,7 +75,7 @@ bun run agent status --document "$PROJECT" --actor docs --task "$TASK_ID" --stat
 
 Set `PROJECT` to the path from `list`. Set `PARENT_ID` and `TASK_ID` to the IDs returned when you add the tasks. For custom columns, use the status IDs from `list`.
 
-Keep the target document open during the run. Strata applies updates in the open document and saves them to Markdown. The board shows the last agent to update each card. Agents running as your local user can send commands to the desktop app.
+Strata applies updates in the open document, or edits the Markdown file when the document is not open. Commands for one file run one at a time. The board shows the last agent to update each card. Agents running as your local user can send commands to the desktop app.
 
 ## File format
 

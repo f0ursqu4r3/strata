@@ -224,7 +224,7 @@ useAppInit({
   onNewDocument,
 })
 
-useAgentBridge(() => !needsWorkspacePicker.value && store.isLoadedDocument(docsStore.activeId))
+useAgentBridge()
 
 useGlobalKeyboard({
   showShortcuts,

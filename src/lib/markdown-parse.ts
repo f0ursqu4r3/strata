@@ -22,6 +22,12 @@ export interface ParseResult {
   documentId: string | null
 }
 
+/** Read only the document ID from the frontmatter. This avoids a full parse. */
+export function parseDocumentId(content: string): string | null {
+  const id = splitFrontmatter(content).frontmatter.match(/^document-id:[ \t]*(\S+)[ \t]*\r?$/m)?.[1]
+  return id && isDocumentId(id) ? id : null
+}
+
 export function parseMarkdown(content: string): ParseResult {
   const { frontmatter, body } = splitFrontmatter(content)
   const id = frontmatter.match(/^document-id:[ \t]*(\S+)[ \t]*\r?$/m)?.[1]

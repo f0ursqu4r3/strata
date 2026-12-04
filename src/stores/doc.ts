@@ -10,13 +10,14 @@ import {
   downloadExport as doDownloadExport,
   type ExportFormat,
 } from '@/lib/doc-export'
-import { isFileSystemMode } from '@/lib/platform'
+import { isFileSystemMode, isSingleFileMode } from '@/lib/platform'
 import { useDocView } from './doc-view'
 import { useDocSync } from './doc-sync'
 import { buildCompensatingOp } from '@/lib/undo-ops'
 import { parseMarkdown } from '@/lib/markdown-serialize'
 import { reconcileParsed } from '@/lib/reconcile'
 import { applyAgentCommand } from '@/lib/agent-commands'
+import { createClosedDocuments } from '@/lib/closed-document'
 import type { AgentCommand } from '@/lib/agent-protocol'
 import { useSettingsStore } from '@/stores/settings'
 import { SNAPSHOT_INTERVAL, TEXT_DEBOUNCE_DELAY, MAX_UNDO } from '@/lib/constants'
@@ -486,20 +487,49 @@ export const useDocStore = defineStore('doc', () => {
 
   async function runAgentCommand(command: AgentCommand) {
     const document = sync.getFilePath()
+  const closedDocuments = createClosedDocuments({
+    files: {
+      async list() {
+        const settings = useSettingsStore()
+        if (isSingleFileMode()) return settings.singleFilePath ? [settings.singleFilePath] : []
+        if (!settings.workspacePath) return []
+        const { listWorkspaceFiles } = await import('@/lib/fs')
+        const names = await listWorkspaceFiles(settings.workspacePath)
+        return names.map((name) => `${settings.workspacePath}/${name}`)
+      },
+      async read(path) {
+        return (await import('@/lib/fs')).readFile(path)
+      },
+      async write(path, content) {
+        await (await import('@/lib/fs')).writeFile(path, content)
+      },
+    },
+    isLoaded: (path) => loadedFilePath === path || sync.getFilePath() === path,
+    isAllowedPath(path) {
+      const settings = useSettingsStore()
+      if (isSingleFileMode()) return path === settings.singleFilePath
+      const root = settings.workspacePath
+      return Boolean(root) && path.startsWith(`${root}/`) && !path.split('/').includes('..')
+    },
+    allowWrites: () => useSettingsStore().allowAgentWrites,
+  })
+
     const targetId = documentId.value
-    if (
-      !ready.value ||
-      !document ||
-      loadedFilePath !== document ||
-      currentDocId.value === '__inbox__'
-    ) {
+    const loaded =
+      ready.value &&
+      Boolean(document) &&
+      loadedFilePath === document &&
+      currentDocId.value !== '__inbox__'
+    const targetsLoaded =
+      command.documentId !== undefined
+        ? loaded && command.documentId === targetId
+        : loaded && (command.document === undefined || command.document === document)
+    // Other documents are files on disk. Edit them there, without opening them.
+    if (!targetsLoaded && (command.documentId !== undefined || command.document !== undefined)) {
+      return closedDocuments.run(command)
+    }
+    if (!loaded || !document) {
       throw new Error('Open a project document in Strata first.')
-    }
-    if (command.documentId !== undefined && command.documentId !== targetId) {
-      throw new Error('Open the document with the requested ID in Strata’s main window.')
-    }
-    if (command.action !== 'list' && !command.documentId && command.document !== document) {
-      throw new Error(`Open the requested document in Strata. Current document: ${document}`)
     }
     if (command.action !== 'list' && !useSettingsStore().allowAgentWrites) {
       throw new Error('Agent writes are paused in Strata. Enable them in Settings → MCP.')

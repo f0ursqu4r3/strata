@@ -18,6 +18,10 @@ vi.mock('@/lib/platform', async (original) => ({
   isFileSystemMode: () => true,
 }))
 vi.mock('@/lib/fs', () => ({
+  listWorkspaceFiles: async (workspace: string) =>
+    [...files.keys()]
+      .filter((path) => path.startsWith(`${workspace}/`))
+      .map((path) => path.slice(workspace.length + 1)),
   readFile: async (path: string) => files.get(path) ?? '',
   writeFile: async (path: string, text: string) => {
     await holdWrite?.()
@@ -188,7 +192,7 @@ describe('agent tracker', () => {
     expect(store.nodes.get(task!.id)?.status).toBe('done')
   })
 
-  it('uses the same document ID after a move and rejects a different open document', async () => {
+  it('uses the same document ID after a move and edits that file while it is not open', async () => {
     const store = useDocStore()
     await store.loadDocument('Project.md')
     const documentId = await store.ensureDocumentId()
@@ -214,13 +218,20 @@ describe('agent tracker', () => {
 
     files.set(document, fixture)
     await store.loadDocument('Project.md')
-    await expect(store.runAgentCommand({ action: 'list', documentId })).rejects.toThrow(
-      'Open the document with the requested ID',
-    )
-    await expect(
-      store.runAgentCommand({ action: 'add', documentId, actor: 'lead', text: 'Wrong board' }),
-    ).rejects.toThrow('Open the document with the requested ID')
+    // The ID belongs to the moved file. Another document is open, so Strata edits the file.
+    await expect(store.runAgentCommand({ action: 'list', documentId })).resolves.toMatchObject({
+      document: moved,
+      documentId,
+    })
+    await store.runAgentCommand({ action: 'add', documentId, actor: 'lead', text: 'Closed edit' })
+    expect(files.get(moved)).toContain('Closed edit')
     expect(files.get(document)).toBe(fixture)
+    await expect(
+      store.runAgentCommand({
+        action: 'list',
+        documentId: 'doc_00000000-0000-4000-8000-000000000000',
+      }),
+    ).rejects.toThrow('No document in the Strata workspace')
   })
 
   it('keeps persisted IDs when a task moves and its title changes in Markdown', () => {

@@ -23,7 +23,7 @@ export function isAgentBridgeWindow(): boolean {
   return isTauri() && getCurrentWindow().label === 'main'
 }
 
-export function useAgentBridge(isProjectOpen: () => boolean) {
+export function useAgentBridge() {
   if (!isAgentBridgeWindow()) return
   const store = useDocStore()
   const applied = createIdempotencyCache<unknown>()
@@ -37,16 +37,11 @@ export function useAgentBridge(isProjectOpen: () => boolean) {
     try {
       if (request.error) throw new Error(request.error)
       const envelope = JSON.parse(request.content)
-      if (
-        !Number.isSafeInteger(envelope?.deadline) ||
-        Date.now() >= envelope.deadline ||
-        stopped
-      ) {
+      if (!Number.isSafeInteger(envelope?.deadline) || Date.now() >= envelope.deadline || stopped) {
         throw new Error('The request expired before Strata could apply it.')
       }
       if (envelope.command?.action === 'ping') return { ok: true, result: { pong: true } }
       latestRequestTime.value = Date.now()
-      if (!isProjectOpen()) throw new Error('Open a project document in Strata first.')
       const command = parseAgentCommand(envelope.command)
       const requestId = parseRequestId(envelope.command)
       const key = requestId && `${requestId}:${JSON.stringify(envelope.command)}`
