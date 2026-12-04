@@ -4,10 +4,11 @@ const MAX_DOCS = 50
 interface DocViewState {
   collapsed: string[]
   zoomId: string | null
+  hiddenBodies: string[]
 }
 
 interface StoredState {
-  docs: Record<string, DocViewState & { ts: number }>
+  docs: Record<string, Omit<DocViewState, 'hiddenBodies'> & { hiddenBodies?: string[]; ts: number }>
 }
 
 function load(): StoredState {
@@ -32,9 +33,14 @@ function persist(state: StoredState) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
 }
 
-export function saveViewState(docId: string, collapsed: string[], zoomId: string | null): void {
+export function saveViewState(
+  docId: string,
+  collapsed: string[],
+  zoomId: string | null,
+  hiddenBodies: string[] = [],
+): void {
   const state = load()
-  state.docs[docId] = { collapsed, zoomId, ts: Date.now() }
+  state.docs[docId] = { collapsed, zoomId, hiddenBodies, ts: Date.now() }
   persist(state)
 }
 
@@ -42,7 +48,11 @@ export function loadViewState(docId: string): DocViewState | null {
   const state = load()
   const entry = state.docs[docId]
   if (!entry) return null
-  return { collapsed: entry.collapsed, zoomId: entry.zoomId }
+  return {
+    collapsed: entry.collapsed,
+    zoomId: entry.zoomId,
+    hiddenBodies: entry.hiddenBodies ?? [],
+  }
 }
 
 export function clearViewState(docId: string): void {

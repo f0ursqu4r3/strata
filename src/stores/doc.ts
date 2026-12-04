@@ -21,6 +21,7 @@ import type { AgentCommand } from '@/lib/agent-protocol'
 import { useSettingsStore } from '@/stores/settings'
 import { SNAPSHOT_INTERVAL, TEXT_DEBOUNCE_DELAY, MAX_UNDO } from '@/lib/constants'
 import { saveViewState, loadViewState } from '@/lib/view-state'
+import { toggleAllBodies as computeToggleAllBodies, pruneHidden } from '@/lib/body-visibility'
 import {
   saveOp,
   saveOps,
@@ -53,6 +54,7 @@ export const useDocStore = defineStore('doc', () => {
   const nodes = shallowRef<Map<string, Node>>(new Map())
   const rootId = ref<string>('')
   const zoomId = ref<string | null>(null)
+  const hiddenBodyIds = ref(new Set<string>())
   const editing = shallowReactive({
     id: null as string | null,
     trigger: null as 'keyboard' | 'click' | 'dblclick' | null,
@@ -520,14 +522,38 @@ export const useDocStore = defineStore('doc', () => {
   function toggleCollapsed(id: string) {
     const op = makeOp('toggleCollapsed', { type: 'toggleCollapsed', id })
     dispatch(op)
-    // Persist view state
-    if (currentDocId.value) {
-      const collapsedIds: string[] = []
-      for (const node of nodes.value.values()) {
-        if (node.collapsed) collapsedIds.push(node.id)
-      }
-      saveViewState(currentDocId.value, collapsedIds, zoomId.value)
+    persistViewState()
+  }
+
+  /** Save collapsed nodes, zoom and hidden bodies for the current document. */
+  function persistViewState() {
+    if (!currentDocId.value) return
+    const collapsedIds: string[] = []
+    for (const node of nodes.value.values()) {
+      if (node.collapsed) collapsedIds.push(node.id)
     }
+    saveViewState(
+      currentDocId.value,
+      collapsedIds,
+      zoomId.value,
+      pruneHidden(nodes.value, hiddenBodyIds.value),
+    )
+  }
+
+  function isBodyHidden(id: string): boolean {
+    return hiddenBodyIds.value.has(id)
+  }
+
+  function toggleBody(id: string) {
+    const next = new Set(hiddenBodyIds.value)
+    if (!next.delete(id)) next.add(id)
+    hiddenBodyIds.value = next
+    persistViewState()
+  }
+
+  function toggleAllBodies() {
+    hiddenBodyIds.value = computeToggleAllBodies(nodes.value, hiddenBodyIds.value)
+    persistViewState()
   }
 
   function duplicateNode(id: string) {
@@ -765,13 +791,7 @@ export const useDocStore = defineStore('doc', () => {
 
   // ── Persist view state on zoom changes ──
   watch(zoomId, () => {
-    if (currentDocId.value && ready.value) {
-      const collapsedIds: string[] = []
-      for (const node of nodes.value.values()) {
-        if (node.collapsed) collapsedIds.push(node.id)
-      }
-      saveViewState(currentDocId.value, collapsedIds, zoomId.value)
-    }
+    if (ready.value) persistViewState()
   })
 
   // ── Init / Load ──
@@ -787,11 +807,7 @@ export const useDocStore = defineStore('doc', () => {
     }
     // Save current document's view state and undo/redo history before switching
     if (currentDocId.value) {
-      const collapsedIds: string[] = []
-      for (const node of nodes.value.values()) {
-        if (node.collapsed) collapsedIds.push(node.id)
-      }
-      saveViewState(currentDocId.value, collapsedIds, zoomId.value)
+      persistViewState()
 
       _docUndoHistory.set(currentDocId.value, {
         undo: undoStack.splice(0),
@@ -807,6 +823,7 @@ export const useDocStore = defineStore('doc', () => {
     undoStack.length = 0
     redoStack.length = 0
     zoomId.value = null
+    hiddenBodyIds.value = new Set()
     filters.search = ''
     filters.tag = null
     filters.dueDate = 'all'
@@ -892,6 +909,7 @@ export const useDocStore = defineStore('doc', () => {
     if (currentDocId.value) {
       const viewState = loadViewState(currentDocId.value)
       if (viewState) {
+        hiddenBodyIds.value = new Set(viewState.hiddenBodies)
         for (const id of viewState.collapsed) {
           const node = nodes.value.get(id)
           if (node) node.collapsed = true
@@ -1094,6 +1112,7 @@ export const useDocStore = defineStore('doc', () => {
     if (currentDocId.value) {
       const viewState = loadViewState(currentDocId.value)
       if (viewState) {
+        hiddenBodyIds.value = new Set(viewState.hiddenBodies)
         for (const id of viewState.collapsed) {
           const node = nodeMap.get(id)
           if (node) node.collapsed = true
@@ -1320,6 +1339,10 @@ export const useDocStore = defineStore('doc', () => {
     isLoadedDocument,
     renameDocumentFile,
     toggleCollapsed,
+    hiddenBodyIds,
+    isBodyHidden,
+    toggleBody,
+    toggleAllBodies,
     tombstone,
     addTag,
     removeTag,

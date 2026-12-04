@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type { Node } from '@/types'
 import { TEXT_DEBOUNCE_DELAY } from '@/lib/constants'
+import { loadViewState } from '@/lib/view-state'
 
 const sync = vi.hoisted(() => ({
   getFilePath: vi.fn(async () => null),
@@ -115,6 +116,72 @@ describe('doc store', () => {
 
       expect(rowFor(store, 'a')!.node.text).toBe('Alpha 1')
       expect(sync.scheduleFileSave).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('hidden bodies', () => {
+    function setupWithBody() {
+      const store = setupStore()
+      store.nodes.get('a')!.text = 'A\nbody'
+      return store
+    }
+
+    it('toggles one item body on and off', () => {
+      const store = setupWithBody()
+
+      store.toggleBody('a')
+      expect(store.isBodyHidden('a')).toBe(true)
+
+      store.toggleBody('a')
+      expect(store.isBodyHidden('a')).toBe(false)
+    })
+
+    it('hides then shows all bodies', () => {
+      const store = setupWithBody()
+
+      store.toggleAllBodies()
+      expect(store.isBodyHidden('a')).toBe(true)
+      expect(store.isBodyHidden('b')).toBe(false)
+
+      store.toggleAllBodies()
+      expect(store.isBodyHidden('a')).toBe(false)
+    })
+
+    it('does nothing when no item has a body', () => {
+      const store = setupStore()
+      expect(() => store.toggleAllBodies()).not.toThrow()
+      expect(store.hiddenBodyIds.size).toBe(0)
+    })
+
+    async function setupLoaded() {
+      localStorage.clear()
+      const store = useDocStore()
+      await store.loadDocument('doc-1')
+      store.nodes = new Map<string, Node>([
+        ['root', makeNode({ id: 'root', parentId: null, text: 'Root' })],
+        ['a', makeNode({ id: 'a', pos: 'a', text: 'A\nbody' })],
+        ['b', makeNode({ id: 'b', pos: 'b', text: 'B\nbody' })],
+      ])
+      return store
+    }
+
+    it('saves hidden bodies in the document view state', async () => {
+      const store = await setupLoaded()
+
+      store.toggleBody('a')
+
+      expect(loadViewState('doc-1')!.hiddenBodies).toEqual(['a'])
+    })
+
+    it('does not save the id of a deleted item', async () => {
+      const store = await setupLoaded()
+      store.toggleBody('a')
+
+      store.nodes.get('a')!.deleted = true
+      store.toggleBody('b')
+      store.toggleBody('b')
+
+      expect(loadViewState('doc-1')!.hiddenBodies).toEqual([])
     })
   })
 

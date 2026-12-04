@@ -13,7 +13,20 @@ describe('view-state', () => {
   it('saves and loads collapsed set and zoomId', () => {
     saveViewState('doc-1', ['n-0', 'n-1-2'], 'n-3')
     const state = loadViewState('doc-1')
-    expect(state).toEqual({ collapsed: ['n-0', 'n-1-2'], zoomId: 'n-3' })
+    expect(state).toEqual({ collapsed: ['n-0', 'n-1-2'], zoomId: 'n-3', hiddenBodies: [] })
+  })
+
+  it('saves and loads hidden bodies', () => {
+    saveViewState('doc-1', [], null, ['n-4'])
+    expect(loadViewState('doc-1')!.hiddenBodies).toEqual(['n-4'])
+  })
+
+  it('loads an empty hiddenBodies list from an entry saved before the field existed', () => {
+    localStorage.setItem(
+      'strata-view-state',
+      JSON.stringify({ docs: { 'doc-1': { collapsed: ['n-0'], zoomId: null, ts: 1 } } }),
+    )
+    expect(loadViewState('doc-1')).toEqual({ collapsed: ['n-0'], zoomId: null, hiddenBodies: [] })
   })
 
   it('saves null zoomId', () => {
