@@ -11,6 +11,17 @@ export type AgentCommand =
 const ACTOR = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/
 const DOCUMENT_ID = /^doc_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const REQUEST_ID = /^[A-Za-z0-9_.-]{1,64}$/
+
+/** Read the optional retry key of a command. */
+export function parseRequestId(value: unknown): string | undefined {
+  const requestId = (value as Record<string, unknown> | null | undefined)?.requestId
+  if (requestId === undefined) return undefined
+  if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId))
+    throw new Error('Invalid command field: requestId')
+  return requestId
+}
+
 export function isDocumentId(value: string): boolean {
   return DOCUMENT_ID.test(value)
 }

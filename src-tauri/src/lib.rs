@@ -628,6 +628,7 @@ pub fn run() {
             }
 
             build_menu(app)?;
+            agent_bridge::start_heartbeat(app.handle());
 
             Ok(())
         })
