@@ -107,6 +107,10 @@ export const useDocStore = defineStore('doc', () => {
   const opsSinceSnapshot = ref(0)
   const lastSeq = ref(0)
 
+  function usesIndexedDb(docId = currentDocId.value): boolean {
+    return !isFileSystemMode() || docId === '__inbox__'
+  }
+
   // ── Undo / Redo ──
   interface UndoStep {
     op: Op
@@ -246,7 +250,6 @@ export const useDocStore = defineStore('doc', () => {
     replaceNodeRefs([...affected])
     triggerRef(nodes)
     lastSeq.value = ops[ops.length - 1]!.seq
-    opsSinceSnapshot.value += ops.length
 
     // Update search index for content-changing ops
     if (ops.some((op) => INDEXED_OP_TYPES.has(op.type))) {
@@ -255,6 +258,8 @@ export const useDocStore = defineStore('doc', () => {
 
     sync.scheduleFileSave()
 
+    if (!usesIndexedDb()) return
+    opsSinceSnapshot.value += ops.length
     for (const op of ops) await saveOp(op)
 
     if (opsSinceSnapshot.value >= SNAPSHOT_INTERVAL) {
@@ -276,7 +281,7 @@ export const useDocStore = defineStore('doc', () => {
       }
       // Build and persist compensating ops (also mutates nodes for side-effect ops)
       for (const cop of buildCompensatingOp(step, nodes.value)) {
-        saveOp(cop)
+        if (usesIndexedDb()) saveOp(cop)
         lastSeq.value = cop.seq
       }
       for (const id of getAffectedIds(step.op)) affected.add(id)
@@ -303,8 +308,10 @@ export const useDocStore = defineStore('doc', () => {
       applyOp(nodes.value, reOp)
       for (const id of getAffectedIds(reOp)) affected.add(id)
       lastSeq.value = reOp.seq
-      opsSinceSnapshot.value++
-      saveOp(reOp)
+      if (usesIndexedDb()) {
+        opsSinceSnapshot.value++
+        saveOp(reOp)
+      }
     }
     pushUndo({ steps, selectedBefore: selection.current })
 
@@ -402,9 +409,10 @@ export const useDocStore = defineStore('doc', () => {
 
     // Persist (don't re-apply to memory, already done)
     lastSeq.value = op.seq
-    opsSinceSnapshot.value++
     sync.scheduleIndexUpdate()
     sync.scheduleFileSave()
+    if (!usesIndexedDb()) return
+    opsSinceSnapshot.value++
     saveOp(op).then(() => {
       if (opsSinceSnapshot.value >= SNAPSHOT_INTERVAL) {
         takeSnapshot()
@@ -773,7 +781,7 @@ export const useDocStore = defineStore('doc', () => {
     // Force-flush any pending file save so the current document is written
     // to disk before we reset state and load the new one.
     await sync.flushPendingSave()
-    if (!isFileSystemMode() || docId === '__inbox__') {
+    if (usesIndexedDb(docId)) {
       await flushOpBuffer()
       setCurrentDocId(docId)
     }

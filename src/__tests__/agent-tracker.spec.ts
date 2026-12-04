@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SNAPSHOT_INTERVAL } from '@/lib/constants'
+import { saveOp } from '@/lib/idb'
 import { parseMarkdown } from '@/lib/markdown-parse'
 import { reconcileParsed } from '@/lib/reconcile'
 import { useDocStore } from '@/stores/doc'
@@ -22,7 +24,10 @@ vi.mock('@/lib/fs', () => ({
     files.set(path, text)
   },
 }))
-vi.mock('@/lib/idb', () => ({ saveOp: vi.fn(async () => {}) }))
+vi.mock('@/lib/idb', async (original) => ({
+  ...(await original<typeof import('@/lib/idb')>()),
+  saveOp: vi.fn(async () => {}),
+}))
 
 describe('agent tracker', () => {
   beforeEach(() => {
@@ -31,6 +36,7 @@ describe('agent tracker', () => {
     setActivePinia(createPinia())
     localStorage.clear()
     files.clear()
+    vi.mocked(saveOp).mockClear()
     holdWrite = undefined
     files.set(document, fixture)
     useSettingsStore().setWorkspacePath('/workspace')
@@ -115,6 +121,41 @@ describe('agent tracker', () => {
       }),
     ).rejects.toThrow('Open the requested document')
     expect(files.get(document)).toBe(fixture)
+  })
+
+  it('acknowledges a file-backed agent write at the IndexedDB snapshot threshold', async () => {
+    const store = useDocStore()
+    await store.loadDocument('Project.md')
+    const documentId = await store.ensureDocumentId()
+    const [parent] = store.getChildren(store.rootId)
+    await store.importNodes(
+      Array.from({ length: SNAPSHOT_INTERVAL - 1 }, (_, index) => ({
+        id: `task-${index}`,
+        parentId: store.rootId,
+        pos: index.toString(36),
+        text: `Task ${index}`,
+        status: 'todo',
+        tags: [],
+      })),
+    )
+
+    await expect(
+      store.runAgentCommand({
+        action: 'add',
+        documentId,
+        actor: 'lead',
+        parent: parent!.id,
+        text: 'Publish release notes',
+      }),
+    ).resolves.toMatchObject({
+      documentId,
+      task: { parent: parent!.id, title: 'Publish release notes' },
+    })
+    await store.loadDocument('Project.md')
+    expect(store.getChildren(parent!.id).map((node) => node.text)).toEqual([
+      'Publish release notes\nAgent [lead]: Created task',
+    ])
+    expect(saveOp).not.toHaveBeenCalled()
   })
 
   it('pauses agent writes while keeping reads and board edits available', async () => {
