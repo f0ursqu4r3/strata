@@ -318,23 +318,19 @@ describe('Kanban board column collapse', () => {
     expect(board.find('[data-status-id="todo"] [data-card-id="a"]').exists()).toBe(true)
   })
 
-  it('puts the count at the top of the strip, above the dot and label', async () => {
+  it('keeps the count right after the label in the strip', async () => {
     const { store, board } = mountBoard()
     store.toggleColumnCollapsed('done')
     await nextTick()
-    const order = (selector: string) =>
-      Number(
-        board
-          .get(`[data-status-id="done"] ${selector}`)
-          .classes()
-          .find((name) => name.startsWith('sm:order-'))
-          ?.slice('sm:order-'.length),
-      )
-    expect(order('[data-strip-count]')).toBeLessThan(order('[data-strip-dot]'))
-    expect(order('[data-strip-dot]')).toBeLessThan(order('[data-strip-label]'))
+    const label = board.get('[data-strip-label]')
+    const count = board.get('[data-strip-count]')
+    // Same parent, count directly after the label, and no reordering.
+    expect(label.element.nextElementSibling).toBe(count.element)
+    expect(label.classes().some((name) => name.includes('order-'))).toBe(false)
+    expect(count.classes().some((name) => name.includes('order-'))).toBe(false)
     // The label must not grow, or it pushes the count down the whole column.
-    expect(board.get('[data-strip-label]').classes()).not.toContain('sm:flex-1')
-    expect(board.get('[data-strip-count]').text()).toBe('2')
+    expect(label.classes()).not.toContain('sm:flex-1')
+    expect(count.text()).toBe('2')
   })
 
   it('expands a collapsed column when its strip is clicked', async () => {
